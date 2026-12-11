@@ -882,7 +882,7 @@ function handler(event) {
           "FailureThreshold": 3,
           "FullyQualifiedDomainName": "uke-o-ono.com",
           "Inverted": false,
-          "MeasureLatency": true,
+          "MeasureLatency": false,
           "Port": 443,
           "Regions": [
             "us-east-1",

@@ -107,9 +107,12 @@ describe("app synthesis", () => {
   });
 
   describe("health check", () => {
-    it("polls the apex from the limited checker regions only", () => {
+    it("polls the apex from the limited checker regions without paid latency measurement", () => {
       stackTemplate(app, "UkeOOnoSiteStack").hasResourceProperties("AWS::Route53::HealthCheck", {
-        HealthCheckConfig: Match.objectLike({ Regions: ["us-east-1", "us-west-2", "eu-west-1"] }),
+        HealthCheckConfig: Match.objectLike({
+          MeasureLatency: false,
+          Regions: ["us-east-1", "us-west-2", "eu-west-1"],
+        }),
       });
     });
   });
