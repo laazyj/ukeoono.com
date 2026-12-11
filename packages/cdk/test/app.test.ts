@@ -147,7 +147,9 @@ describe("app synthesis", () => {
     // what it may do, must fail here and be argued for in review, not just show
     // up as a snapshot diff.
     const GITHUB = "token.actions.githubusercontent.com";
-    const lookupRole = "arn:aws:iam::*:role/cdk-hnb659fds-lookup-role-*";
+    const bootstrapRole = (kind: string) =>
+      `arn:aws:iam::${APP_OPTIONS.account}:role/cdk-hnb659fds-${kind}-role-*`;
+    const lookupRole = bootstrapRole("lookup");
 
     let roles: Record<string, { Properties: Record<string, unknown> }>;
     let providerRef: { Ref: string };
@@ -198,9 +200,9 @@ describe("app synthesis", () => {
       );
       expect(role.Policies).toEqual(
         assumeOnly("AssumeCdkBootstrapRoles", [
-          "arn:aws:iam::*:role/cdk-hnb659fds-deploy-role-*",
-          "arn:aws:iam::*:role/cdk-hnb659fds-file-publishing-role-*",
-          "arn:aws:iam::*:role/cdk-hnb659fds-image-publishing-role-*",
+          bootstrapRole("deploy"),
+          bootstrapRole("file-publishing"),
+          bootstrapRole("image-publishing"),
           lookupRole,
         ]),
       );
