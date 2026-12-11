@@ -106,6 +106,14 @@ describe("app synthesis", () => {
     });
   });
 
+  describe("health check", () => {
+    it("polls the apex from the limited checker regions only", () => {
+      stackTemplate(app, "UkeOOnoSiteStack").hasResourceProperties("AWS::Route53::HealthCheck", {
+        HealthCheckConfig: Match.objectLike({ Regions: ["us-east-1", "us-west-2", "eu-west-1"] }),
+      });
+    });
+  });
+
   describe("CDN alarms", () => {
     // Recommended-alarm coverage from composureCDK — if this drops to zero,
     // someone has flipped `recommendedAlarms(false)` on the cdn builder.
