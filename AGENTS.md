@@ -11,6 +11,12 @@ npm run format:check
 
 Fix any issues before moving on. Use npm run lint:fix and npm run format to auto-fix.
 
+## Commit messages
+
+Use [Conventional Commits](https://www.conventionalcommits.org/) for commit
+messages and PR titles (PRs are squash-merged, so the title becomes the commit
+on `main`), e.g. `fix(cdk): …`, `ci: …`, `docs: …`.
+
 ## Committing (pre-commit hook)
 
 The Husky `pre-commit` hook runs a gitleaks secret scan (see the README's

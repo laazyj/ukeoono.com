@@ -56,7 +56,8 @@ Three application stacks plus a standalone CI stack:
   `us-east-1`, so the alarms must live there too (this is the only reason the
   app still spans two regions).
 - **`UkeOOnoCiOidcStack`** (`eu-west-2`) — GitHub OIDC provider and the
-  `GitHubActionsDeployRole`. Standalone; deployed once from a workstation.
+  CI roles (`GitHubActionsDeployRole`, `GitHubActionsDiffRole`). Standalone;
+  deployed only from a workstation, never by CI.
 
 Every stack opts in to `crossRegionReferences: true` for the single
 `SiteStack → CdnAlarmsStack` edge; deployment order is inferred from the
@@ -139,7 +140,9 @@ is `Confirmed`.
 2. **Certificate** — do [DNS & certificate step 1](#1-request--validate-the-certificate-one-time)
    and note the ARN.
 3. **CI OIDC stack** — `ALERT_EMAIL=… CERT_ARN=… npm run cdk:deploy:stack -- UkeOOnoCiOidcStack`;
-   note the `GitHubActionsDeployRoleArn` output.
+   note the `GitHubActionsDeployRoleArn` and `GitHubActionsDiffRoleArn` outputs.
+   CI never deploys this stack (it holds CI's own trust policy), so rerun this
+   step by hand whenever `src/stacks/ci-oidc-stack.ts` changes.
 4. **GitHub config** (see [CI bootstrap](#ci-bootstrap-one-time)).
 5. **Deploy** the rest (push to `main`, or `npm run cdk:deploy`).
 6. **DNS** — do [DNS & certificate step 2](#2-point-the-domain-at-cloudfront-after-the-first-deploy).
@@ -149,7 +152,8 @@ is `Confirmed`.
 Run from the repo root (each runs the cdk + site build first via Nx):
 
 - `npm run cdk:synth` / `npm run cdk:diff` — render / preview all stacks.
-- `npm run cdk:deploy` — deploy **all** stacks.
+- `npm run cdk:deploy` — deploy the three application stacks (not
+  `UkeOOnoCiOidcStack`, which is deployed by hand; see First-time setup).
 - `npm run cdk:deploy:stack -- <StackName>` — single stack.
 - `npm run site:smoke` — post-deploy smoke (homepage, sitemap, sample, 404, www→apex).
 
@@ -165,21 +169,34 @@ Connect (no long-lived keys):
   what's deployed).
 - **`.github/workflows/deploy.yml`** — on push to `main`: verify, fresh
   `site:build` (with `GITHUB_SHA` in a `<meta name="build-sha">` tag),
-  `cdk deploy --all`, and the smoke test.
+  `cdk deploy` of the application stacks, and the smoke test.
 
 ### CI bootstrap (one-time)
 
 Configure GitHub (Settings → Secrets and variables → Actions):
 
-- **Secrets:** `AWS_DEPLOY_ROLE_ARN` (the OIDC stack output), `ALERT_EMAIL`.
+- **Secrets:** `AWS_DEPLOY_ROLE_ARN` and `AWS_DIFF_ROLE_ARN` (the OIDC stack
+  outputs), `ALERT_EMAIL`.
 - **Variables:** `CERT_ARN` (the issued cert ARN — not secret), and optionally
   `GA_MEASUREMENT_ID` (unset = no analytics tag / cookie banner).
 - **Branch protection on `main`:** require a PR and the `verify` + `cdk diff`
   checks.
 
-The deploy role's trust policy is restricted to two exact subject claims —
-`repo:laazyj/ukeoono.com:ref:refs/heads/main` and
-`repo:laazyj/ukeoono.com:pull_request` — so forks cannot assume it.
+There are two roles, one per trust level, and each trusts one exact subject
+claim:
+
+- `GitHubActionsDeployRole` trusts only `repo:laazyj/ukeoono.com:ref:refs/heads/main`
+  and may assume CDK's deploy, publishing and lookup roles. Only `deploy.yml`
+  uses it.
+- `GitHubActionsDiffRole` trusts only `repo:laazyj/ukeoono.com:pull_request` and
+  may assume only CDK's read-only lookup role. `pr.yml` uses it, with a
+  template-only diff (a change-set diff needs the deploy role).
+
+PR jobs run unreviewed code: the PR's own copy of `pr.yml` (so the author gate
+on `cdk-diff` is not a boundary), its build, and its dependencies' install
+scripts. So never give the PR subject anything that can write. Other repos mint
+tokens under their own subject, and GitHub gives fork PRs no OIDC token.
+`test/app.test.ts` pins both policies exactly.
 
 ## Tests
 
