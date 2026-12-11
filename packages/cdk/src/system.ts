@@ -189,6 +189,9 @@ export function createSystem(stacks: SystemStacks, options: SystemOptions) {
       healthCheck: createHealthCheckBuilder()
         .type(HealthCheckType.HTTPS)
         .fqdn(domain)
+        // Every region by default: ~1.4M requests a month, each running both
+        // CloudFront Functions. Three is the fewest Route 53 accepts.
+        .regions(["us-east-1", "us-west-2", "eu-west-1"])
         // AWS/Route53 metrics emit only in us-east-1, so these alarms would never
         // fire from siteStack; healthCheckAlarms builds them in cdnAlarmsStack.
         .recommendedAlarms(false),
