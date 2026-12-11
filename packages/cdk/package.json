@@ -13,7 +13,7 @@
     "test:watch": "vitest",
     "cdk": "cdk",
     "synth": "cdk synth",
-    "deploy": "cdk deploy --all",
+    "deploy": "cdk deploy UkeOOnoUsEast1AlertsStack UkeOOnoSiteStack UkeOOnoCdnAlarmsStack",
     "deploy:stack": "cdk deploy",
     "diff": "cdk diff",
     "smoke": "node scripts/smoke-test.mjs"
