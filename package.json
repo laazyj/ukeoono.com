@@ -31,20 +31,20 @@
     "packages/*"
   ],
   "devDependencies": {
-    "@composurecdk/eslint-plugin": "^0.16.0",
+    "@composurecdk/eslint-plugin": "^0.17.0",
     "@eslint/js": "^10.0.1",
-    "@nx/js": "^24.0.6",
-    "@types/node": "^26.6.6",
-    "eslint": "^10.14.0",
-    "eslint-config-prettier": "^10.1.8",
+    "@nx/js": "^24.1.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
     "husky": "^9.1.7",
     "nx": "^24.0.2",
-    "prettier": "^3.10.1",
-    "stylelint": "^18.0.0",
-    "stylelint-config-standard": "^41.0.0",
+    "prettier": "^3.10.2",
+    "stylelint": "^18.2.0",
+    "stylelint-config-standard": "^41.1.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.72.2",
-    "vite": "^8.3.8"
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.1"
   },
   "overrides": {
     "form-data": "^4.0.6",
