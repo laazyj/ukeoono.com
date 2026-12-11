@@ -188,6 +188,8 @@ export function createSystem(stacks: SystemStacks, options: SystemOptions) {
       // HEALTHCHECK — pings the public apex (which resolves via Cloudflare).
       healthCheck: createHealthCheckBuilder()
         .type(HealthCheckType.HTTPS)
+        // Latency measurement is a paid option and nothing reads its metrics.
+        .measureLatency(false)
         .fqdn(domain)
         // Every region by default: ~1.4M requests a month, each running both
         // CloudFront Functions. Three is the fewest Route 53 accepts.
