@@ -112,6 +112,8 @@ You're welcome to read the code and reuse the parts the licence permits.
 
 The source code is MIT licensed (see [`LICENSE`](LICENSE)). The site copy, gig
 data, photographs, and branding are not licensed for reuse (see
-[`LICENSE-content.md`](LICENSE-content.md)).
+[`LICENSE-content.md`](LICENSE-content.md)). The self-hosted web fonts are
+under the SIL Open Font License (see
+[`packages/site/assets/fonts/OFL.txt`](packages/site/assets/fonts/OFL.txt)).
 
 Found a security issue? See [`SECURITY.md`](SECURITY.md).
