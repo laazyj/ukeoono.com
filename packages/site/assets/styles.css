@@ -5,6 +5,21 @@
    upcoming gig carried on a cream ticket. Display: Anton. Body: Archivo.
    ======================================================================= */
 
+/* Self-hosted, Latin subset only (both OFL, see fonts/OFL.txt). Archivo is
+   the variable font, so one file covers every weight. */
+@font-face {
+  font-family: Anton;
+  font-display: swap;
+  src: url("fonts/anton-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Archivo;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("fonts/archivo-latin.woff2") format("woff2");
+}
+
 :root {
   --red: #e02d23;
   --red-deep: #b21e18;

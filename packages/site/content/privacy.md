@@ -40,8 +40,6 @@ your browser.
   local preference, not a tracker.
 - The site is served through Amazon CloudFront and S3, which keep standard
   access logs (including IP addresses) for security and reliability.
-- Web fonts are loaded from Google Fonts, so your browser fetches them from
-  Google's servers.
 - There is no advertising, no profiling, and no third-party tracking beyond the
   analytics described above.
 
