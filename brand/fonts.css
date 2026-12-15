@@ -1,0 +1,15 @@
+/* The site's self-hosted fonts (packages/site/assets/fonts/), so the brand
+   images render in the same files the site serves. Serve the repo root over
+   HTTP to load them (see README.md). */
+@font-face {
+  font-family: Anton;
+  font-display: block;
+  src: url("../packages/site/assets/fonts/anton-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Archivo;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../packages/site/assets/fonts/archivo-latin.woff2") format("woff2");
+}
