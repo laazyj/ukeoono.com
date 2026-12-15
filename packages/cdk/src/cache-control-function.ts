@@ -4,13 +4,13 @@
  * cache metadata, and without it browsers guess how long to keep a file, which
  * paired new pages with a stale stylesheet after a deploy.
  *
- * - Content-versioned assets (`?v=<hash>`, added to every local file a page
- *   links to by the site's `version-assets` transform): cache for a year. A
- *   change means a new URL.
+ * - Content-versioned assets (`?v=<hash>`, added by the site build to every
+ *   local file a page or the stylesheet links to): cache for a year. A change
+ *   means a new URL.
  * - Pages (`/`, `/path/`, extensionless paths, `.html`, `.xml`, `.txt`,
  *   `.webmanifest`) and every error response: revalidate on each visit (a
  *   cheap 304), so new gigs and new asset URLs show up straight away.
- * - Everything else (favicons, textures, unversioned images): one day.
+ * - Everything else (favicons, unversioned images): one day.
  *
  * CloudFront's own edge caching is unaffected: it still follows the cache
  * policy, and each deploy invalidates `/*`.
