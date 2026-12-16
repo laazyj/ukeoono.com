@@ -4,10 +4,7 @@ import {
   FunctionCode,
   FunctionEventType,
   FunctionRuntime,
-  HeadersFrameOption,
-  HeadersReferrerPolicy,
   PriceClass,
-  ResponseHeadersPolicy,
   ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import { S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
@@ -100,33 +97,6 @@ export function createSiteSystem(stacks: SiteStacks, options: SiteOptions) {
   const distribution = ref<DistributionBuilderResult>("cdn").get("distribution");
   const alertsTopic = ref<TopicBuilderResult>("usEast1Alerts").get("topic");
 
-  // CloudFront never runs the cache-control function on an error response (an
-  // origin 400+ or the custom 404 page), so the 404 page's Cache-Control comes
-  // from here. On every other response CloudFront adds these headers before the
-  // viewer-response function runs, and the function overwrites Cache-Control.
-  // Unlike S3 object metadata, policy headers don't change CloudFront's own
-  // caching. The security headers repeat the managed SECURITY_HEADERS policy
-  // this replaces: a behavior takes one policy, and a managed one can't be
-  // extended.
-  const responseHeadersPolicy = new ResponseHeadersPolicy(siteStack, "ResponseHeaders", {
-    comment: "Security headers + Cache-Control for error pages",
-    securityHeadersBehavior: {
-      strictTransportSecurity: { accessControlMaxAge: Duration.days(365), override: false },
-      contentTypeOptions: { override: false },
-      frameOptions: { frameOption: HeadersFrameOption.SAMEORIGIN, override: false },
-      referrerPolicy: {
-        referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
-        override: false,
-      },
-      xssProtection: { protection: true, modeBlock: true, override: false },
-    },
-    customHeadersBehavior: {
-      customHeaders: [
-        { header: "Cache-Control", value: CACHE_CONTROL.revalidate, override: false },
-      ],
-    },
-  });
-
   return compose(
     {
       // No recommended alarms on the topic itself: they fire when it can't
@@ -162,9 +132,16 @@ export function createSiteSystem(stacks: SiteStacks, options: SiteOptions) {
           configure: (sub) => sub.lifecycleRules(LOG_BUCKET_LIFECYCLE_RULES),
         })
         .origin(bucket.map((b) => S3BucketOrigin.withOriginAccessControl(b)))
+        // CloudFront skips the cache-control function on error responses (an
+        // origin 400+ or the custom 404 page), so their Cache-Control comes from
+        // this policy. The function overwrites it on every other response.
+        .responseHeaders((h) =>
+          h
+            .comment("Security headers + Cache-Control for error pages")
+            .customHeader("Cache-Control", CACHE_CONTROL.revalidate),
+        )
         .defaultBehavior({
           viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-          responseHeadersPolicy,
           functions: [
             {
               eventType: FunctionEventType.VIEWER_REQUEST,
