@@ -1,5 +1,4 @@
 import { RemovalPolicy, type IResource } from "aws-cdk-lib";
-import type { IOpenIdConnectProvider } from "aws-cdk-lib/aws-iam";
 
 import { outputs } from "@composurecdk/cloudformation";
 import { at, compose, ref, wrap, type Lifecycle } from "@composurecdk/core";
@@ -7,6 +6,7 @@ import {
   cdkBootstrapGrants,
   createRoleBuilder,
   githubActions,
+  type OidcProviderNativeBuilderResult,
   type RoleBuilderResult,
 } from "@composurecdk/iam";
 
@@ -15,8 +15,6 @@ interface CiOptions {
   readonly githubRepo: string;
   /** Every region the app deploys to: the roles reach the bootstrap roles there. */
   readonly regions: readonly string[];
-  /** The account's GitHub OIDC provider, looked up in the app layer (DECL-8). */
-  readonly provider: IOpenIdConnectProvider;
 }
 
 /**
@@ -44,21 +42,20 @@ interface CiOptions {
  * no permissions.
  */
 export function createCiSystem(options: CiOptions) {
-  const { githubOwner: owner, githubRepo: repo, regions, provider } = options;
+  const { githubOwner: owner, githubRepo: repo, regions } = options;
 
   // The subject claims scope each role to this exact repo. Other repos mint
   // tokens under their own `repo:<owner>/<name>:*` namespace. Pull requests from
   // forks do run in this repo's namespace, but GitHub withholds `id-token: write`
   // from them, so they cannot mint a token at all.
   const trusting = (subject: githubActions.SubjectFactory) =>
-    githubActions.principal({ owner, repo, provider, subjects: [subject] });
+    ref("provider", (r: OidcProviderNativeBuilderResult) =>
+      githubActions.principal({ owner, repo, provider: r.provider, subjects: [subject] }),
+    );
   const roleArn = (key: string) => ref(key, (r: RoleBuilderResult) => r.role.roleArn);
 
   return compose(
     {
-      // Not referenced yet, so that adding it is the only change in the stack:
-      // the template has to be deployed with `cdk import`, which allows nothing
-      // else (#127). A plain deploy would try to create a second provider.
       provider: at("GithubOidcProvider", githubActions.nativeProvider()),
 
       deployRole: at(
@@ -94,7 +91,7 @@ export function createCiSystem(options: CiOptions) {
         ),
       ),
     },
-    { provider: [], deployRole: [], diffRole: [] },
+    { provider: [], deployRole: ["provider"], diffRole: ["provider"] },
   ).afterBuild(
     outputs({
       GitHubActionsDeployRoleArn: {
