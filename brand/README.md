@@ -8,9 +8,10 @@ crop to and stays legible down to 48px.
 
 Source: `roundel.html`, the same recipe as the site's share image (Anton,
 cream lettering with an ink shadow, the eroded-stencil mask and grain from
-`packages/site/static/`, on `#e02d23`). To re-render, serve the repo root
-over HTTP (the masks won't load from `file://`) and screenshot the page at
-800 x 800, for example:
+`packages/site/static/`, on `#e02d23`). All three templates load the site's
+self-hosted fonts through `fonts.css`. To re-render, serve the repo root over
+HTTP (the fonts and masks won't load from `file://`) and screenshot the page
+at 800 x 800, for example:
 
 ```sh
 python3 -m http.server 8000   # from the repo root
