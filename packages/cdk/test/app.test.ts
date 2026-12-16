@@ -1,5 +1,6 @@
-import { CfnOutput, Stack, type App } from "aws-cdk-lib";
+import { CfnOutput, CfnResource, Stack, type App } from "aws-cdk-lib";
 import { Match, Template } from "aws-cdk-lib/assertions";
+import type { CloudAssembly } from "aws-cdk-lib/cx-api";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -26,18 +27,24 @@ const STACK_NAMES = [
   "UkeOOnoCiOidcStack",
 ] as const;
 
+const stackNamed = (app: App, name: (typeof STACK_NAMES)[number]) =>
+  Stack.of(app.node.findChild(name));
+
 const stackTemplate = (app: App, name: (typeof STACK_NAMES)[number]) =>
-  Template.fromStack(Stack.of(app.node.findChild(name)));
+  Template.fromStack(stackNamed(app, name));
 
 describe("app synthesis", () => {
   let app: App;
   let templates: Record<(typeof STACK_NAMES)[number], unknown>;
+  let assembly: CloudAssembly;
 
   beforeAll(() => {
     app = buildApp(APP_OPTIONS);
     templates = Object.fromEntries(
       STACK_NAMES.map((name) => [name, stackTemplate(app, name).toJSON()]),
     ) as typeof templates;
+    // The assembly the templates above came from, not a second synth.
+    assembly = app.synth();
   });
 
   // One snapshot file per stack — keeps PR diffs scoped to the stacks that
@@ -47,6 +54,16 @@ describe("app synthesis", () => {
   // placeholder there (see vitest.setup.ts).
   it.each(STACK_NAMES)("%s matches snapshot", async (name) => {
     await expect(templates[name]).toMatchFileSnapshot(`./__snapshots__/${name}.snap`);
+  });
+
+  // A CDK or library upgrade that starts warning (a deprecation, an alarm in a
+  // region its metric never reaches) fails here, naming the stack, instead of
+  // scrolling past in the synth output.
+  it.each(STACK_NAMES)("%s synthesizes without warnings or errors", (name) => {
+    const messages = assembly
+      .getStackByName(name)
+      .messages.filter((m) => m.entry.type !== "aws:cdk:info");
+    expect(messages).toEqual([]);
   });
 
   // Functional assertions sit alongside the snapshots for two reasons. (1) A
@@ -128,6 +145,38 @@ describe("app synthesis", () => {
     });
   });
 
+  describe("alarm routing", () => {
+    // However an alarm is added, it must notify someone: the alerts topic, by
+    // whatever reference CDK renders for it in the alarm's own stack.
+    it("sends every alarm in every stack to the alerts topic", () => {
+      const topics = app.node
+        .findAll()
+        .filter(
+          (c): c is CfnResource =>
+            CfnResource.isCfnResource(c) && c.cfnResourceType === "AWS::SNS::Topic",
+        );
+      expect(topics).toHaveLength(1);
+
+      const alarms = STACK_NAMES.flatMap((name) => {
+        const stack = stackNamed(app, name);
+        const expected = [stack.resolve(topics[0].ref)];
+        const found = Template.fromStack(stack).findResources("AWS::CloudWatch::Alarm") as Record<
+          string,
+          { Properties: { AlarmActions?: unknown } }
+        >;
+        return Object.entries(found).map(([id, alarm]) => ({
+          alarm: `${name}/${id}`,
+          actions: alarm.Properties.AlarmActions,
+          expected,
+        }));
+      });
+      expect(alarms.length).toBeGreaterThan(0);
+      for (const { alarm, actions, expected } of alarms) {
+        expect(actions, alarm).toEqual(expected);
+      }
+    });
+  });
+
   // The four snapshots above are all ASCII today, so nothing else in this file
   // fails if the `templateTextPolicy` call is dropped from `buildApp`. This
   // pins it: synth must reject text CloudFormation would transliterate, which
@@ -135,7 +184,7 @@ describe("app synthesis", () => {
   describe("template text policy", () => {
     it("fails synth on a character CloudFormation cannot store", () => {
       const policed = buildApp(APP_OPTIONS);
-      const stack = Stack.of(policed.node.findChild("UkeOOnoSiteStack"));
+      const stack = stackNamed(policed, "UkeOOnoSiteStack");
       new CfnOutput(stack, "EmDash", { value: "x", description: "an em-dash — here" });
 
       expect(() => Template.fromStack(stack)).toThrow(/U\+2014/);

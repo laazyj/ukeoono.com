@@ -1,12 +1,15 @@
 import { App, Stack } from "aws-cdk-lib";
+import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { templateTextPolicy } from "@composurecdk/cloudformation";
-import { topicPolicyConflictPolicy } from "@composurecdk/sns";
+import { tagPolicy, templateTextPolicy } from "@composurecdk/cloudformation";
+import { alarmActionsPolicy } from "@composurecdk/cloudwatch";
+import { ref } from "@composurecdk/core";
+import { topicPolicyConflictPolicy, type TopicBuilderResult } from "@composurecdk/sns";
 
 import { addCiOidc } from "./stacks/ci-oidc-stack.js";
-import { applyAlarmActions, createSystem } from "./system.js";
+import { createSystem } from "./system.js";
 
 /**
  * Edit-points for forking this app to a different domain. Everything domain-
@@ -43,10 +46,23 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Buil
   const app = new App();
 
   // Fail synth on template text CloudFormation would transliterate, rather than
-  // live with the `cdk diff` noise it causes forever after. `functionCode` is
-  // not in the policy's default registry, and the redirect function's inline JS
-  // carries prose comments.
-  templateTextPolicy(app, { fields: { "AWS::CloudFront::Function": ["functionCode"] } });
+  // live with the `cdk diff` noise it causes forever after. The default fields
+  // cover the CloudFront Functions' code and comments, and the distribution's
+  // comment.
+  templateTextPolicy(app);
+
+  // Fail synth on a tag AWS would reject at deploy. The app sets none today.
+  tagPolicy(app);
+
+  // Every alarm notifies usEast1Alerts. The alarms all live in us-east-1, where
+  // CloudFront and Route 53 health-check metrics emit. An alarm can only notify
+  // a topic in its own region, so the policy fails synth on an alarm anywhere
+  // else, rather than create one that notifies no one.
+  alarmActionsPolicy(app, {
+    defaults: {
+      alarmActions: ref("usEast1Alerts", (r: TopicBuilderResult) => [new SnsAction(r.topic)]),
+    },
+  });
 
   // An SNS topic holds one access policy and each TopicPolicy replaces it
   // outright, so two policy resources on one topic silently race. Fail synth on
@@ -87,14 +103,10 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Buil
   });
   addCiOidc(ciOidcStack, { githubOwner: "laazyj", githubRepo: "ukeoono.com" });
 
-  const siteStacks = { usEast1AlertsStack, siteStack, cdnAlarmsStack };
-  const site = createSystem(siteStacks, {
-    domain: CONFIG.domain,
-    siteContentPath,
-    alertEmail,
-    certArn,
-  }).build(app, CONFIG.domain);
-  applyAlarmActions(siteStacks, site);
+  createSystem(
+    { usEast1AlertsStack, siteStack, cdnAlarmsStack },
+    { domain: CONFIG.domain, siteContentPath, alertEmail, certArn },
+  ).build(app, CONFIG.domain);
 
   return app;
 }
