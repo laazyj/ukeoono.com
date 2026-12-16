@@ -292,7 +292,7 @@ describe("app synthesis", () => {
       expect(federated.sort()).toEqual(["GitHubActionsDeployRole", "GitHubActionsDiffRole"]);
     });
 
-    // Only the provider and the two roles are retained (see app.ts): not their
+    // Only the provider and the two roles are retained (see ci-system.ts): not their
     // policies, nor the provider's handler Lambda and its role.
     it("retains the OIDC provider and both CI roles, and nothing else", () => {
       interface Policies {

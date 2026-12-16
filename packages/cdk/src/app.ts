@@ -1,4 +1,4 @@
-import { App, RemovalPolicies, RemovalPolicy, Stack } from "aws-cdk-lib";
+import { App, Stack } from "aws-cdk-lib";
 import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -108,18 +108,11 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Buil
     ...stackProps(CONFIG.primaryRegion),
     description: "GitHub Actions OIDC provider + deploy and diff roles for laazyj/ukeoono.com.",
   });
-  const ci = createCiOidc({
+  createCiOidc({
     githubOwner: "laazyj",
     githubRepo: "ukeoono.com",
     regions: [CONFIG.primaryRegion, CONFIG.edgeRegion],
   }).build(ciOidcStack, "ci");
-  // Retain the account's one GitHub OIDC provider and the two fixed-name roles,
-  // so deleting the stack or dropping one from the template can't lock CI out
-  // (#127). Not the roles' policies: a role left behind keeps no permissions.
-  // The provider is a custom resource, whose applyRemovalPolicy throws.
-  RemovalPolicies.of(ci.provider.provider).retain();
-  for (const { role } of [ci.deployRole, ci.diffRole])
-    role.applyRemovalPolicy(RemovalPolicy.RETAIN);
 
   createSystem(
     { usEast1AlertsStack, siteStack, cdnAlarmsStack },

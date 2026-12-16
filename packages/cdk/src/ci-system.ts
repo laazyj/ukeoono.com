@@ -1,5 +1,8 @@
+import { RemovalPolicies } from "aws-cdk-lib";
+import type { IConstruct } from "constructs";
+
 import { outputs } from "@composurecdk/cloudformation";
-import { at, compose, ref } from "@composurecdk/core";
+import { at, compose, ref, wrap, type Lifecycle } from "@composurecdk/core";
 import {
   cdkBootstrapGrants,
   createRoleBuilder,
@@ -30,7 +33,9 @@ export interface CiOidcOptions {
  *
  * Each component is pinned with `at()` to its id from before this was a
  * `compose()`, so the provider and the fixed-name roles keep their logical IDs:
- * CloudFormation can't replace them.
+ * CloudFormation can't replace them. Each is also `retained()`, so deleting the
+ * stack or dropping one from the template can't lock CI out (#127). Only the
+ * resources themselves: a role left behind keeps no permissions.
  */
 export function createCiOidc(options: CiOidcOptions) {
   const { githubOwner: owner, githubRepo: repo, regions } = options;
@@ -51,31 +56,42 @@ export function createCiOidc(options: CiOidcOptions) {
       // custom-resource OpenIdConnectProvider, whose Lambda logs to a group with no
       // retention. Moving to the native AWS::IAM::OIDCProvider is #127; drop this
       // note when the custom resource is gone.
-      provider: at("GithubOidcProvider", githubActions.provider()),
+      provider: at(
+        "GithubOidcProvider",
+        retained(githubActions.provider(), (r) => r.provider),
+      ),
 
       deployRole: at(
         "GitHubActionsDeployRole",
-        createRoleBuilder()
-          .roleName("GitHubActionsDeployRole")
-          .assumedBy(trusting(githubActions.Subject.branch("main")))
-          .description(`GitHub Actions deploy role for ${owner}/${repo}.`)
-          // The role's only direct permission is to assume the CDK bootstrap roles a
-          // deploy uses, in this account and the app's regions. Those roles are the
-          // actual permission boundary for deploys; this matches CDK's intended OIDC
-          // pattern. No image-publishing: the app has no container assets.
-          .grant(cdkBootstrapGrants.assume(["deploy", "file-publishing", "lookup"], { regions })),
+        retained(
+          createRoleBuilder()
+            .roleName("GitHubActionsDeployRole")
+            .assumedBy(trusting(githubActions.Subject.branch("main")))
+            .description(`GitHub Actions deploy role for ${owner}/${repo}.`)
+            // The role's only direct permission is to assume the CDK bootstrap roles a
+            // deploy uses, in this account and the app's regions. Those roles are the
+            // actual permission boundary for deploys; this matches CDK's intended OIDC
+            // pattern. No image-publishing: the app has no container assets.
+            .grant(cdkBootstrapGrants.assume(["deploy", "file-publishing", "lookup"], { regions })),
+          (r) => r.role,
+        ),
       ),
 
       diffRole: at(
         "GitHubActionsDiffRole",
-        createRoleBuilder()
-          .roleName("GitHubActionsDiffRole")
-          .assumedBy(trusting(githubActions.Subject.pullRequest()))
-          .description(`GitHub Actions read-only cdk diff role for ${owner}/${repo} pull requests.`)
-          // Lookup role only: it is read-only (and denied kms:Decrypt), and it is what
-          // a template-only `cdk diff` reads the deployed templates with. Never add the
-          // deploy or publishing roles here.
-          .grant(cdkBootstrapGrants.assume(["lookup"], { regions })),
+        retained(
+          createRoleBuilder()
+            .roleName("GitHubActionsDiffRole")
+            .assumedBy(trusting(githubActions.Subject.pullRequest()))
+            .description(
+              `GitHub Actions read-only cdk diff role for ${owner}/${repo} pull requests.`,
+            )
+            // Lookup role only: it is read-only (and denied kms:Decrypt), and it is what
+            // a template-only `cdk diff` reads the deployed templates with. Never add the
+            // deploy or publishing roles here.
+            .grant(cdkBootstrapGrants.assume(["lookup"], { regions })),
+          (r) => r.role,
+        ),
       ),
     },
     { provider: [], deployRole: ["provider"], diffRole: ["provider"] },
@@ -91,4 +107,23 @@ export function createCiOidc(options: CiOidcOptions) {
       },
     }),
   );
+}
+
+/**
+ * Retains the default child of the construct `select` picks from a component's
+ * result. `wrap()` keeps the component's `at()` pin.
+ */
+function retained<T extends object>(
+  inner: Lifecycle<T>,
+  select: (result: T) => IConstruct,
+): Lifecycle<T> {
+  return wrap(inner, (scope, id, context) => {
+    const result = inner.build(scope, id, context);
+    // The default child, not the L2: the provider's applyRemovalPolicy throws
+    // (its child is a CustomResource), and a role's subtree holds its policy.
+    const { defaultChild } = select(result).node;
+    if (!defaultChild) throw new Error(`retained(): ${id} has no default child.`);
+    RemovalPolicies.of(defaultChild).retain();
+    return result;
+  });
 }
