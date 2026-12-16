@@ -308,6 +308,13 @@
         "LifecycleConfiguration": {
           "Rules": [
             {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7,
+              },
+              "Id": "AbortIncompleteMultipartUploadAfter7Days",
+              "Status": "Enabled",
+            },
+            {
               "NoncurrentVersionExpiration": {
                 "NoncurrentDays": 30,
               },
@@ -355,6 +362,13 @@
         "LifecycleConfiguration": {
           "Rules": [
             {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7,
+              },
+              "Id": "AbortIncompleteMultipartUploadAfter7Days",
+              "Status": "Enabled",
+            },
+            {
               "ExpirationInDays": 90,
               "Status": "Enabled",
             },
@@ -378,6 +392,7 @@
       "UpdateReplacePolicy": "Retain",
     },
     "ukeoonocombucketAccessLogsPolicyD84A17FA": {
+      "DeletionPolicy": "Retain",
       "Properties": {
         "Bucket": {
           "Ref": "ukeoonocombucketAccessLogs28AAD960",
@@ -457,8 +472,10 @@
         },
       },
       "Type": "AWS::S3::BucketPolicy",
+      "UpdateReplacePolicy": "Retain",
     },
     "ukeoonocombucketPolicy8126A383": {
+      "DeletionPolicy": "Retain",
       "Properties": {
         "Bucket": {
           "Ref": "ukeoonocombucket7278B393",
@@ -548,6 +565,7 @@
         },
       },
       "Type": "AWS::S3::BucketPolicy",
+      "UpdateReplacePolicy": "Retain",
     },
     "ukeoonocomcdn77D9C41B": {
       "DependsOn": [
@@ -660,6 +678,13 @@
         "LifecycleConfiguration": {
           "Rules": [
             {
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 7,
+              },
+              "Id": "AbortIncompleteMultipartUploadAfter7Days",
+              "Status": "Enabled",
+            },
+            {
               "ExpirationInDays": 90,
               "Status": "Enabled",
             },
@@ -683,6 +708,7 @@
       "UpdateReplacePolicy": "Retain",
     },
     "ukeoonocomcdnAccessLogsPolicyB6AE5C19": {
+      "DeletionPolicy": "Retain",
       "Properties": {
         "Bucket": {
           "Ref": "ukeoonocomcdnAccessLogsE0B1A89D",
@@ -728,6 +754,7 @@
         },
       },
       "Type": "AWS::S3::BucketPolicy",
+      "UpdateReplacePolicy": "Retain",
     },
     "ukeoonocomcdnDefaultBehaviorViewerRequestFn1CA51F0E": {
       "Properties": {

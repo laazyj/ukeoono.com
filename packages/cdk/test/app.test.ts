@@ -27,7 +27,7 @@ const STACK_NAMES = [
 ] as const;
 
 const stackTemplate = (app: App, name: (typeof STACK_NAMES)[number]) =>
-  Template.fromStack(app.node.findChild(name) as Stack);
+  Template.fromStack(Stack.of(app.node.findChild(name)));
 
 describe("app synthesis", () => {
   let app: App;
@@ -135,7 +135,7 @@ describe("app synthesis", () => {
   describe("template text policy", () => {
     it("fails synth on a character CloudFormation cannot store", () => {
       const policed = buildApp(APP_OPTIONS);
-      const stack = policed.node.findChild("UkeOOnoSiteStack") as Stack;
+      const stack = Stack.of(policed.node.findChild("UkeOOnoSiteStack"));
       new CfnOutput(stack, "EmDash", { value: "x", description: "an em-dash — here" });
 
       expect(() => Template.fromStack(stack)).toThrow(/U\+2014/);
