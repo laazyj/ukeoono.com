@@ -8,7 +8,7 @@ import { alarmActionsPolicy } from "@composurecdk/cloudwatch";
 import { ref } from "@composurecdk/core";
 import { topicPolicyConflictPolicy, type TopicBuilderResult } from "@composurecdk/sns";
 
-import { addCiOidc } from "./stacks/ci-oidc-stack.js";
+import { createCiOidc } from "./ci-system.js";
 import { createSystem } from "./system.js";
 
 /**
@@ -108,11 +108,11 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Buil
     ...stackProps(CONFIG.primaryRegion),
     description: "GitHub Actions OIDC provider + deploy and diff roles for laazyj/ukeoono.com.",
   });
-  addCiOidc(ciOidcStack, {
+  createCiOidc({
     githubOwner: "laazyj",
     githubRepo: "ukeoono.com",
     regions: [CONFIG.primaryRegion, CONFIG.edgeRegion],
-  });
+  }).build(ciOidcStack, "ci");
 
   createSystem(
     { usEast1AlertsStack, siteStack, cdnAlarmsStack },
