@@ -121,29 +121,149 @@
         },
         "Description": "GitHub Actions deploy role for laazyj/ukeoono.com.",
         "MaxSessionDuration": 3600,
-        "Policies": [
-          {
-            "PolicyDocument": {
-              "Statement": [
-                {
-                  "Action": "sts:AssumeRole",
-                  "Effect": "Allow",
-                  "Resource": [
-                    "arn:aws:iam::111111111111:role/cdk-hnb659fds-deploy-role-*",
-                    "arn:aws:iam::111111111111:role/cdk-hnb659fds-file-publishing-role-*",
-                    "arn:aws:iam::111111111111:role/cdk-hnb659fds-image-publishing-role-*",
-                    "arn:aws:iam::111111111111:role/cdk-hnb659fds-lookup-role-*",
-                  ],
-                },
-              ],
-              "Version": "2012-10-17",
-            },
-            "PolicyName": "AssumeCdkBootstrapRoles",
-          },
-        ],
         "RoleName": "GitHubActionsDeployRole",
       },
       "Type": "AWS::IAM::Role",
+    },
+    "GitHubActionsDeployRoleDefaultPolicy3AC475A7": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:role/cdk-hnb659fds-deploy-role-111111111111-eu-west-2",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:role/cdk-hnb659fds-file-publishing-role-111111111111-eu-west-2",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:role/cdk-hnb659fds-lookup-role-111111111111-eu-west-2",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:role/cdk-hnb659fds-deploy-role-111111111111-us-east-1",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:role/cdk-hnb659fds-file-publishing-role-111111111111-us-east-1",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:role/cdk-hnb659fds-lookup-role-111111111111-us-east-1",
+                    ],
+                  ],
+                },
+              ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "GitHubActionsDeployRoleDefaultPolicy3AC475A7",
+        "Roles": [
+          {
+            "Ref": "GitHubActionsDeployRoleA6F4AD3D",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "GitHubActionsDiffRoleDefaultPolicyCA82C5FE": {
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRole",
+              "Effect": "Allow",
+              "Resource": [
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:role/cdk-hnb659fds-lookup-role-111111111111-eu-west-2",
+                    ],
+                  ],
+                },
+                {
+                  "Fn::Join": [
+                    "",
+                    [
+                      "arn:",
+                      {
+                        "Ref": "AWS::Partition",
+                      },
+                      ":iam::111111111111:role/cdk-hnb659fds-lookup-role-111111111111-us-east-1",
+                    ],
+                  ],
+                },
+              ],
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "GitHubActionsDiffRoleDefaultPolicyCA82C5FE",
+        "Roles": [
+          {
+            "Ref": "GitHubActionsDiffRoleF8094906",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
     },
     "GitHubActionsDiffRoleF8094906": {
       "Properties": {
@@ -173,21 +293,6 @@
         },
         "Description": "GitHub Actions read-only cdk diff role for laazyj/ukeoono.com pull requests.",
         "MaxSessionDuration": 3600,
-        "Policies": [
-          {
-            "PolicyDocument": {
-              "Statement": [
-                {
-                  "Action": "sts:AssumeRole",
-                  "Effect": "Allow",
-                  "Resource": "arn:aws:iam::111111111111:role/cdk-hnb659fds-lookup-role-*",
-                },
-              ],
-              "Version": "2012-10-17",
-            },
-            "PolicyName": "AssumeCdkLookupRole",
-          },
-        ],
         "RoleName": "GitHubActionsDiffRole",
       },
       "Type": "AWS::IAM::Role",

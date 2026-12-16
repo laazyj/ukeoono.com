@@ -186,11 +186,15 @@ There are two roles, one per trust level, and each trusts one exact subject
 claim:
 
 - `GitHubActionsDeployRole` trusts only `repo:laazyj/ukeoono.com:ref:refs/heads/main`
-  and may assume CDK's deploy, publishing and lookup roles. Only `deploy.yml`
-  uses it.
+  and may assume CDK's deploy, file-publishing and lookup roles. Only
+  `deploy.yml` uses it.
 - `GitHubActionsDiffRole` trusts only `repo:laazyj/ukeoono.com:pull_request` and
   may assume only CDK's read-only lookup role. `pr.yml` uses it, with a
   template-only diff (a change-set diff needs the deploy role).
+
+Each role names exact bootstrap role ARNs for this account and the app's
+regions. A new region in `CONFIG` reaches the roles only after a manual deploy
+of `UkeOOnoCiOidcStack`.
 
 PR jobs run unreviewed code: the PR's own copy of `pr.yml` (so the author gate
 on `cdk-diff` is not a boundary), its build, and its dependencies' install
