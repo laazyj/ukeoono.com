@@ -1,8 +1,9 @@
 /**
  * Builds the source for a CloudFront Function (viewer-response stage) that
- * sets `Cache-Control` for browsers by kind of file. Nothing in S3 carries
- * cache metadata, and without it browsers guess how long to keep a file, which
- * paired new pages with a stale stylesheet after a deploy.
+ * sets `Cache-Control` for browsers by kind of file (and `Content-Type` on web
+ * fonts, below). Nothing in S3 carries cache metadata, and without it browsers
+ * guess how long to keep a file, which paired new pages with a stale stylesheet
+ * after a deploy.
  *
  * - Content-versioned assets (`?v=<hash>`, added by the site build to every
  *   local file a page or the stylesheet links to): cache for a year. A change
@@ -11,6 +12,10 @@
  *   `.webmanifest`) and every error response: revalidate on each visit (a
  *   cheap 304), so new gigs and new asset URLs show up straight away.
  * - Everything else (favicons, unversioned images): one day.
+ *
+ * It also sets `Content-Type: font/woff2` on web fonts. The site upload
+ * (`BucketDeployment`, an `aws s3 sync`) guesses each object's type and has no
+ * mapping for `.woff2`, so S3 would serve them as `binary/octet-stream`.
  *
  * CloudFront's own edge caching is unaffected: it still follows the cache
  * policy, and each deploy invalidates `/*`.
@@ -30,6 +35,7 @@ export function buildCacheControlFunctionCode(): string {
   return `
 var CC = ${JSON.stringify(CACHE_CONTROL)};
 var PAGE = /\\.(html|xml|txt|webmanifest)$/;
+var FONT = /\\.woff2$/;
 
 function handler(event) {
   var req = event.request;
@@ -52,6 +58,11 @@ function handler(event) {
   }
 
   res.headers["cache-control"] = { value: value };
+
+  // Error responses carry the error page, whatever the URI asked for.
+  if (res.statusCode < 400 && FONT.test(uri)) {
+    res.headers["content-type"] = { value: "font/woff2" };
+  }
   return res;
 }
 `.trim();

@@ -79,6 +79,9 @@ Browsers are told how long to keep each file by a CloudFront Function
   always gets a new URL.
 - **Everything else** is kept for a day.
 
+The same function labels `.woff2` fonts `font/woff2`, since the S3 upload
+can't guess that type and would serve them as `binary/octet-stream`.
+
 Each deploy also invalidates CloudFront's own cache (`/*`).
 
 ## Configuration
