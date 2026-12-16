@@ -28,9 +28,9 @@ const CONFIG = {
 } as const;
 
 /**
- * The id the site system builds under. Every logical ID in its three stacks
- * starts with it, so changing it would replace nearly every resource. It is a
- * constant, not `CONFIG.domain`, so changing the domain doesn't do that.
+ * Prefix of every logical ID in the site system's stacks, so changing it
+ * replaces nearly every resource. Kept apart from `CONFIG.domain` so a domain
+ * change doesn't.
  */
 const SYSTEM_ID = "uke-o-ono.com";
 

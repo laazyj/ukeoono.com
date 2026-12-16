@@ -218,10 +218,9 @@ the CloudFront Functions' comments, and the functions' code.
 [`test/app.test.ts`](./test/app.test.ts) synthesises every stack, snapshots the
 CloudFormation, and adds functional assertions for invariants that must hold
 regardless of refactors (distribution aliases + imported cert ARN, budget limit,
-alarm coverage, every alarm notifying the alerts topic, no synth warnings, the
-logical IDs of resources a replacement would break, OIDC trust policy).
-Regenerate snapshots after intentional infra changes with
-`npx nx run @uke-o-ono/cdk:test -- -u`.
+alarm coverage, every alarm notifying the alerts topic, no synth warnings, OIDC
+trust policy). Regenerate snapshots after intentional infra
+changes with `npx nx run @uke-o-ono/cdk:test -- -u`.
 
 ## See also
 
