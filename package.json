@@ -35,7 +35,7 @@
     "@composurecdk/eslint-plugin": "^0.18.1",
     "@eslint/js": "^10.0.1",
     "@nx/js": "^24.1.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",
     "husky": "^9.1.7",
