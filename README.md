@@ -74,8 +74,9 @@ Browsers are told how long to keep each file by a CloudFront Function
 
 - **Pages** (and any error) revalidate on every visit, so changes show at once.
 - **Versioned assets** (`?v=<hash>`) are kept for a year. The site build adds
-  a hash of each file's contents to every local file a page links to (the
-  `version-assets` transform), so a changed file always gets a new URL.
+  a hash of each file's contents to every local file a page or the stylesheet
+  links to (`version-assets` in `eleventy.config.js`), so a changed file
+  always gets a new URL.
 - **Everything else** is kept for a day.
 
 Each deploy also invalidates CloudFront's own cache (`/*`).

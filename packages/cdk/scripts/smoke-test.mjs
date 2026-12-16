@@ -182,17 +182,30 @@ if (checkWww) {
 }
 
 // -------- 6. Cache-Control (set by the viewer-response CloudFront Function) --------
-await step("cache-control: page revalidates, versioned CSS immutable", async () => {
+await step("cache-control: page revalidates, versioned CSS and its url()s immutable", async () => {
   await withRetry("cache-control", async () => {
     const page = await request(`${BASE_URL}/`, { redirect: "follow" });
     const pageCc = page.headers.get("cache-control") ?? "";
     expect(pageCc.includes("must-revalidate"), `homepage Cache-Control is "${pageCc}"`);
     const css = /href="([^"]*styles\.css\?v=[^"]+)"/.exec(await page.text())?.[1];
     expect(css !== undefined, "homepage has no versioned stylesheet (styles.css?v=…)");
-    const res = await request(new URL(css, `${BASE_URL}/`).href, { method: "HEAD" });
+    const cssUrl = new URL(css, `${BASE_URL}/`);
+    const res = await request(cssUrl.href);
     expect(res.status === 200, `stylesheet ${css} → ${res.status}`);
     const cssCc = res.headers.get("cache-control") ?? "";
     expect(cssCc.includes("immutable"), `stylesheet Cache-Control is "${cssCc}"`);
+    // Local refs only, as the build versions them: skip data: URIs and other hosts.
+    const refs = [...(await res.text()).matchAll(/url\(["']?([^"')]+)["']?\)/g)]
+      .map((m) => m[1])
+      .filter((ref) => !/^[a-z][a-z0-9+.-]*:/i.test(ref));
+    expect(refs.length > 0, "stylesheet has no local url() references");
+    await pool([...new Set(refs)], CONCURRENCY, async (ref) => {
+      expect(ref.includes("?v="), `stylesheet url(${ref}) is not versioned`);
+      const asset = await request(new URL(ref, cssUrl).href, { method: "HEAD" });
+      expect(asset.status === 200, `stylesheet url(${ref}) → ${asset.status}`);
+      const assetCc = asset.headers.get("cache-control") ?? "";
+      expect(assetCc.includes("immutable"), `url(${ref}) Cache-Control is "${assetCc}"`);
+    });
   });
 });
 

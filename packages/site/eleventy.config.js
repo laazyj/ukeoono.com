@@ -5,13 +5,18 @@ import path from "node:path";
 import process from "node:process";
 import { URL } from "node:url";
 
+const STYLESHEET = "/assets/styles.css";
+
 export default function (eleventyConfig) {
   eleventyConfig.amendLibrary("md", (md) => {
     md.set({ typographer: true });
     md.enable(["replacements", "smartquotes"]);
   });
 
-  eleventyConfig.addPassthroughCopy({ assets: "assets" });
+  eleventyConfig.addPassthroughCopy(
+    { assets: "assets" },
+    { filter: ["**", `!${path.basename(STYLESHEET)}`] },
+  );
   eleventyConfig.addPassthroughCopy({ static: "/" });
 
   // Past gigs, one Markdown file each, newest first by their `date`.
@@ -48,29 +53,48 @@ export default function (eleventyConfig) {
   // Runs on every HTML page, so templates don't need to opt in. /assets/*
   // comes from assets/, everything else from static/ (the passthrough copies
   // above). Pages (.html, pretty URLs) and external links are left alone.
-  const hashes = new Map();
-  eleventyConfig.on("eleventy.before", () => hashes.clear());
-  const versionOf = (sitePath) => {
-    if (!hashes.has(sitePath)) {
+  const HTML_REF = /(?<=\b(?:src|href)=")[^"?#:]+\.[a-z0-9]+(?=")/gi;
+  const CSS_REF = /(?<=\burl\(["']?)[^"'?#:()]+\.[a-z0-9]+(?=["']?\))/gi;
+  const files = new Map();
+  eleventyConfig.on("eleventy.before", () => files.clear());
+  // A site path's content hash (and, for the stylesheet, its rewritten body);
+  // null if no such file.
+  const fileAt = (sitePath) => {
+    if (!files.has(sitePath)) {
       const dir = sitePath.startsWith("/assets/") ? "" : "static";
       const source = path.join(import.meta.dirname, dir, sitePath);
-      hashes.set(
-        sitePath,
-        existsSync(source)
-          ? createHash("sha256").update(readFileSync(source)).digest("hex").slice(0, 10)
-          : null,
-      );
+      const hashOf = (body) => createHash("sha256").update(body).digest("hex").slice(0, 10);
+      let file = null;
+      if (sitePath === STYLESHEET) {
+        // Hashed after its url()s are versioned, so a changed font or texture
+        // changes the stylesheet's URL too.
+        const body = versionRefs(readFileSync(source, "utf8"), CSS_REF, sitePath);
+        file = { body, hash: hashOf(body) };
+      } else if (existsSync(source)) {
+        file = { hash: hashOf(readFileSync(source)) };
+      }
+      files.set(sitePath, file);
     }
-    return hashes.get(sitePath);
+    return files.get(sitePath);
+  };
+  // Append ?v=<hash> to every reference `pattern` matches, resolving each one
+  // against `fromUrl`, the site URL of the file the reference is in.
+  const versionRefs = (text, pattern, fromUrl) => {
+    const base = new URL(fromUrl, "https://site.invalid");
+    return text.replace(pattern, (ref) => {
+      if (ref.endsWith(".html")) return ref;
+      const file = fileAt(decodeURIComponent(new URL(ref, base).pathname));
+      return file ? `${ref}?v=${file.hash}` : ref;
+    });
   };
   eleventyConfig.addTransform("version-assets", function (content) {
     if (!this.page.outputPath?.endsWith(".html")) return content;
-    const pageUrl = new URL(this.page.url, "https://site.invalid");
-    return content.replace(/\b(src|href)="([^"?#:]+\.[a-z0-9]+)"/gi, (match, attr, ref) => {
-      if (ref.endsWith(".html")) return match;
-      const hash = versionOf(decodeURIComponent(new URL(ref, pageUrl).pathname));
-      return hash ? `${attr}="${ref}?v=${hash}"` : match;
-    });
+    return versionRefs(content, HTML_REF, this.page.url);
+  });
+  // Serve the rewritten stylesheet in place of the passthrough copy.
+  eleventyConfig.addTemplate("assets/styles.11ty.js", {
+    data: { permalink: STYLESHEET, eleventyExcludeFromCollections: true },
+    render: () => fileAt(STYLESHEET).body,
   });
 
   // Base64-encode a string. Used to keep the contact email out of the page
@@ -97,7 +121,7 @@ export default function (eleventyConfig) {
       includes: "../_includes",
       data: "../_data",
     },
-    templateFormats: ["njk", "md", "html"],
+    templateFormats: ["njk", "md", "html", "11ty.js"],
     markdownTemplateEngine: "njk",
     htmlTemplateEngine: "njk",
   };
