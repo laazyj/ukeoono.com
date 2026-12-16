@@ -14,6 +14,11 @@
   <link rel="icon" href="{{ '/favicon.svg' | rel }}" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="{{ '/apple-touch-icon.png' | rel }}" />
   <link rel="manifest" href="{{ '/site.webmanifest' | rel }}" />
+  {# Anton sets the hero heading (the page's largest paint) and the nav, so
+     fetch it alongside the stylesheet, not after it. The build versions this
+     href and the stylesheet's url() alike, so both are one request; fonts are
+     always fetched in CORS mode, hence crossorigin. #}
+  <link rel="preload" href="{{ '/assets/fonts/anton-latin.woff2' | rel }}" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="{{ '/assets/styles.css' | rel }}" />
   <meta property="og:title" content="{% if title %}{{ title }}{% else %}{{ site.title }}{% endif %}" />
   <meta property="og:description" content="{{ summary or site.description }}" />
