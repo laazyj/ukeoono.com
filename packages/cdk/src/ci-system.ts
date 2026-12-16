@@ -1,5 +1,5 @@
-import { RemovalPolicies } from "aws-cdk-lib";
-import type { IConstruct } from "constructs";
+import { RemovalPolicy, type IResource } from "aws-cdk-lib";
+import type { IOpenIdConnectProvider } from "aws-cdk-lib/aws-iam";
 
 import { outputs } from "@composurecdk/cloudformation";
 import { at, compose, ref, wrap, type Lifecycle } from "@composurecdk/core";
@@ -7,7 +7,6 @@ import {
   cdkBootstrapGrants,
   createRoleBuilder,
   githubActions,
-  type OpenIdConnectProviderBuilderResult,
   type RoleBuilderResult,
 } from "@composurecdk/iam";
 
@@ -16,10 +15,12 @@ interface CiOptions {
   readonly githubRepo: string;
   /** Every region the app deploys to: the roles reach the bootstrap roles there. */
   readonly regions: readonly string[];
+  /** The account's GitHub OIDC provider, looked up in the app layer (DECL-8). */
+  readonly provider: IOpenIdConnectProvider;
 }
 
 /**
- * The CI system: GitHub's OIDC provider and two roles, one per trust level:
+ * The CI system: two roles that trust GitHub's OIDC provider, one per trust level:
  *
  * - `GitHubActionsDeployRole` deploys. Only workflows running on `main` (merged,
  *   reviewed code) may assume it.
@@ -31,36 +32,29 @@ interface CiOptions {
  * Keep the PR subject off the deploy role. The `cdk-diff` job's author gate lives
  * in a workflow file the PR itself can edit, so it is not a security boundary.
  *
- * Each component is pinned with `at()` to its id from before this was a
- * `compose()`, so the provider and the fixed-name roles keep their logical IDs:
- * CloudFormation can't replace them. Each is also `retained()`, so deleting the
- * stack or dropping one from the template can't lock CI out (#127). Only the
- * resources themselves: a role left behind keeps no permissions.
+ * The provider itself is the account's, created once outside this app (README,
+ * First-time setup) and referenced by its fixed ARN, so no Lambda-backed custom
+ * resource manages it (#127).
+ *
+ * Each role is pinned with `at()` to its id from before this was a `compose()`,
+ * so the fixed-name roles keep their logical IDs: CloudFormation can't replace
+ * them. Each is also `retained()`, so deleting the stack or dropping one from the
+ * template can't lock CI out. Only the roles themselves: a role left behind keeps
+ * no permissions.
  */
 export function createCiSystem(options: CiOptions) {
-  const { githubOwner: owner, githubRepo: repo, regions } = options;
+  const { githubOwner: owner, githubRepo: repo, regions, provider } = options;
 
   // The subject claims scope each role to this exact repo. Other repos mint
   // tokens under their own `repo:<owner>/<name>:*` namespace. Pull requests from
   // forks do run in this repo's namespace, but GitHub withholds `id-token: write`
   // from them, so they cannot mint a token at all.
   const trusting = (subject: githubActions.SubjectFactory) =>
-    ref("provider", (r: OpenIdConnectProviderBuilderResult) =>
-      githubActions.principal({ owner, repo, provider: r.provider, subjects: [subject] }),
-    );
+    githubActions.principal({ owner, repo, provider, subjects: [subject] });
   const roleArn = (key: string) => ref(key, (r: RoleBuilderResult) => r.role.roleArn);
 
   return compose(
     {
-      // Library gap (@composurecdk/iam 0.18): githubActions.provider() wraps CDK's
-      // custom-resource OpenIdConnectProvider, whose Lambda logs to a group with no
-      // retention. Moving to the native AWS::IAM::OIDCProvider is #127; drop this
-      // note when the custom resource is gone.
-      provider: at(
-        "GithubOidcProvider",
-        retained(githubActions.provider(), (r) => r.provider),
-      ),
-
       deployRole: at(
         "GitHubActionsDeployRole",
         retained(
@@ -94,7 +88,7 @@ export function createCiSystem(options: CiOptions) {
         ),
       ),
     },
-    { provider: [], deployRole: ["provider"], diffRole: ["provider"] },
+    { deployRole: [], diffRole: [] },
   ).afterBuild(
     outputs({
       GitHubActionsDeployRoleArn: {
@@ -110,20 +104,17 @@ export function createCiSystem(options: CiOptions) {
 }
 
 /**
- * Retains the default child of the construct `select` picks from a component's
- * result. `wrap()` keeps the component's `at()` pin.
+ * Retains the resource `select` picks from a component's result: its
+ * `applyRemovalPolicy` reaches only its own CloudFormation resource, so a role's
+ * attached policy stays deletable. `wrap()` keeps the component's `at()` pin.
  */
 function retained<T extends object>(
   inner: Lifecycle<T>,
-  select: (result: T) => IConstruct,
+  select: (result: T) => IResource,
 ): Lifecycle<T> {
   return wrap(inner, (scope, id, context) => {
     const result = inner.build(scope, id, context);
-    // The default child, not the L2: the provider's applyRemovalPolicy throws
-    // (its child is a CustomResource), and a role's subtree holds its policy.
-    const { defaultChild } = select(result).node;
-    if (!defaultChild) throw new Error(`retained(): ${id} has no default child.`);
-    RemovalPolicies.of(defaultChild).retain();
+    select(result).applyRemovalPolicy(RemovalPolicy.RETAIN);
     return result;
   });
 }

@@ -1,5 +1,5 @@
 {
-  "Description": "GitHub Actions OIDC provider + deploy and diff roles for laazyj/ukeoono.com.",
+  "Description": "GitHub Actions deploy and diff roles for laazyj/ukeoono.com.",
   "Outputs": {
     "GitHubActionsDeployRoleArn": {
       "Description": "Set as the GitHub Actions secret `AWS_DEPLOY_ROLE_ARN`.",
@@ -28,71 +28,6 @@
     },
   },
   "Resources": {
-    "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderHandlerF2C543E0": {
-      "DependsOn": [
-        "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderRole517FED65",
-      ],
-      "Properties": {
-        "Code": {
-          "S3Bucket": "cdk-hnb659fds-assets-111111111111-eu-west-2",
-          "S3Key": "<asset-hash>.zip",
-        },
-        "Handler": "__entrypoint__.handler",
-        "MemorySize": 128,
-        "Role": {
-          "Fn::GetAtt": [
-            "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderRole517FED65",
-            "Arn",
-          ],
-        },
-        "Runtime": "nodejs24.x",
-        "Timeout": 900,
-      },
-      "Type": "AWS::Lambda::Function",
-    },
-    "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderRole517FED65": {
-      "Properties": {
-        "AssumeRolePolicyDocument": {
-          "Statement": [
-            {
-              "Action": "sts:AssumeRole",
-              "Effect": "Allow",
-              "Principal": {
-                "Service": "lambda.amazonaws.com",
-              },
-            },
-          ],
-          "Version": "2012-10-17",
-        },
-        "ManagedPolicyArns": [
-          {
-            "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
-          },
-        ],
-        "Policies": [
-          {
-            "PolicyDocument": {
-              "Statement": [
-                {
-                  "Action": [
-                    "iam:CreateOpenIDConnectProvider",
-                    "iam:DeleteOpenIDConnectProvider",
-                    "iam:UpdateOpenIDConnectProviderThumbprint",
-                    "iam:AddClientIDToOpenIDConnectProvider",
-                    "iam:RemoveClientIDFromOpenIDConnectProvider",
-                  ],
-                  "Effect": "Allow",
-                  "Resource": "*",
-                },
-              ],
-              "Version": "2012-10-17",
-            },
-            "PolicyName": "Inline",
-          },
-        ],
-      },
-      "Type": "AWS::IAM::Role",
-    },
     "GitHubActionsDeployRoleA6F4AD3D": {
       "DeletionPolicy": "Retain",
       "Properties": {
@@ -112,9 +47,7 @@
               },
               "Effect": "Allow",
               "Principal": {
-                "Federated": {
-                  "Ref": "GithubOidcProviderD8241A88",
-                },
+                "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
               },
             },
           ],
@@ -286,9 +219,7 @@
               },
               "Effect": "Allow",
               "Principal": {
-                "Federated": {
-                  "Ref": "GithubOidcProviderD8241A88",
-                },
+                "Federated": "arn:aws:iam::111111111111:oidc-provider/token.actions.githubusercontent.com",
               },
             },
           ],
@@ -299,25 +230,6 @@
         "RoleName": "GitHubActionsDiffRole",
       },
       "Type": "AWS::IAM::Role",
-      "UpdateReplacePolicy": "Retain",
-    },
-    "GithubOidcProviderD8241A88": {
-      "DeletionPolicy": "Retain",
-      "Properties": {
-        "ClientIDList": [
-          "sts.amazonaws.com",
-        ],
-        "CodeHash": "<asset-hash>",
-        "RejectUnauthorized": false,
-        "ServiceToken": {
-          "Fn::GetAtt": [
-            "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderHandlerF2C543E0",
-            "Arn",
-          ],
-        },
-        "Url": "https://token.actions.githubusercontent.com",
-      },
-      "Type": "Custom::AWSCDKOpenIdConnectProvider",
       "UpdateReplacePolicy": "Retain",
     },
   },

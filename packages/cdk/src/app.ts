@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { tagPolicy, templateTextPolicy } from "@composurecdk/cloudformation";
 import { alarmActionsPolicy } from "@composurecdk/cloudwatch";
 import { at, BUILD_SCOPE, compose, ref } from "@composurecdk/core";
+import { githubActions } from "@composurecdk/iam";
 import { topicPolicyConflictPolicy, type TopicBuilderResult } from "@composurecdk/sns";
 
 import { createCiSystem } from "./ci-system.js";
@@ -57,6 +58,9 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Sett
   // ARN. fromCertificateArn is a plain reference (no resource, no cross-stack
   // ref); CloudFront requires the ARN to be us-east-1, which it must already be.
   const certificate = Certificate.fromCertificateArn(stacks.siteStack, "SiteCert", certArn);
+  // Likewise the account's GitHub OIDC provider: created once per account
+  // (README, First-time setup), not by this app (#127).
+  const provider = githubActions.importProvider(stacks.ciStack, "GithubOidcProvider");
 
   // The site and CI systems share no edges, and each places itself on its own
   // stacks. The site was the whole system before CI joined it, so it is pinned
@@ -76,6 +80,7 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Sett
         githubOwner: CONFIG.github.owner,
         githubRepo: CONFIG.github.repo,
         regions: [CONFIG.primaryRegion, CONFIG.edgeRegion],
+        provider,
       }),
     },
     { site: [], ci: [] },
