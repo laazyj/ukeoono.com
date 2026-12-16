@@ -17,17 +17,6 @@
   },
   "gigs": [
     {
-      "name": "The Bowlers Rest Singalong",
-      "url": "https://bowlersrest.com/",
-      "blurb": "The residency starts here. We're back at our Leith local every month from now on, so bring a voice, bring a ukulele, bring both.",
-      "venue": "Bowlers Rest",
-      "address": "24 Mitchell St, Leith, Edinburgh EH6 7BD",
-      "mapUrl": "https://bowlersrest.com/",
-      "date": "2026-10-28",
-      "startTime": "20:00",
-      "endTime": "23:00"
-    },
-    {
       "name": "The Beatles Marathon UK",
       "url": "https://www.beatlesmarathon.com/",
       "blurb": "A full day of Fab Four hits, played by local bands. We are bringing the ukuleles.",
@@ -59,6 +48,17 @@
       "address": "24 Mitchell St, Leith, Edinburgh EH6 7BD",
       "mapUrl": "https://bowlersrest.com/",
       "date": "2026-12-30",
+      "startTime": "20:00",
+      "endTime": "23:00"
+    },
+    {
+      "name": "The Bowlers Rest Singalong",
+      "url": "https://bowlersrest.com/",
+      "blurb": "The first singalong of 2027. Shake off the January blues with a pub full of voices. Bring a voice, bring a ukulele, bring both.",
+      "venue": "Bowlers Rest",
+      "address": "24 Mitchell St, Leith, Edinburgh EH6 7BD",
+      "mapUrl": "https://bowlersrest.com/",
+      "date": "2027-01-27",
       "startTime": "20:00",
       "endTime": "23:00"
     }
