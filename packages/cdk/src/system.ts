@@ -150,7 +150,7 @@ export function createSystem(stacks: SystemStacks, options: SystemOptions) {
               functionName: `${siteStack.stackName}-cache-control`,
               runtime: FunctionRuntime.JS_2_0,
               code: FunctionCode.fromInline(buildCacheControlFunctionCode()),
-              comment: "Cache-Control by file type",
+              comment: "Cache-Control and font Content-Type by file type",
             },
           ],
         })

@@ -7,7 +7,7 @@ interface Header {
 }
 interface CfResponse {
   statusCode: number;
-  headers: Record<string, Header>;
+  headers: Partial<Record<string, Header>>;
 }
 type Handler = (event: {
   request: { uri: string; querystring: Record<string, Header> };
@@ -19,12 +19,24 @@ type Handler = (event: {
 const load = new Function(`${buildCacheControlFunctionCode()}\nreturn handler;`) as () => Handler;
 const handler = load();
 
-function cacheControl(uri: string, { v, status = 200 }: { v?: string; status?: number } = {}) {
-  const res = handler({
+interface Options {
+  v?: string;
+  status?: number;
+}
+
+function respond(uri: string, { v, status = 200 }: Options = {}) {
+  return handler({
     request: { uri, querystring: v ? { v: { value: v } } : {} },
     response: { statusCode: status, headers: {} },
-  });
-  return res.headers["cache-control"].value;
+  }).headers;
+}
+
+function cacheControl(uri: string, options?: Options) {
+  return respond(uri, options)["cache-control"]?.value;
+}
+
+function contentType(uri: string, options?: Options) {
+  return respond(uri, options)["content-type"]?.value;
 }
 
 describe("cache-control function", () => {
@@ -63,5 +75,17 @@ describe("cache-control function", () => {
     expect(cacheControl("/assets/styles.css", { v: "x", status: 304 })).toBe(
       CACHE_CONTROL.immutable,
     );
+  });
+
+  it("labels web fonts font/woff2, which the S3 upload can't", () => {
+    expect(contentType("/assets/fonts/anton-latin.woff2", { v: "x" })).toBe("font/woff2");
+    expect(contentType("/assets/fonts/anton-latin.woff2", { status: 304 })).toBe("font/woff2");
+  });
+
+  it("leaves other content types, and error pages, as S3 sent them", () => {
+    expect(contentType("/assets/styles.css", { v: "x" })).toBeUndefined();
+    expect(contentType("/privacy/")).toBeUndefined();
+    expect(contentType("/x.constructor")).toBeUndefined();
+    expect(contentType("/missing.woff2", { status: 404 })).toBeUndefined();
   });
 });
