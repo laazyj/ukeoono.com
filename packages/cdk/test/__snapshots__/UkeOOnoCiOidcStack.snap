@@ -232,6 +232,17 @@
       "Type": "AWS::IAM::Role",
       "UpdateReplacePolicy": "Retain",
     },
+    "GithubOidcProviderD8241A88": {
+      "DeletionPolicy": "Retain",
+      "Properties": {
+        "ClientIdList": [
+          "sts.amazonaws.com",
+        ],
+        "Url": "https://token.actions.githubusercontent.com",
+      },
+      "Type": "AWS::IAM::OIDCProvider",
+      "UpdateReplacePolicy": "Retain",
+    },
   },
   "Rules": {
     "CheckBootstrapVersion": {

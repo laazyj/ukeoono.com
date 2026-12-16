@@ -20,7 +20,8 @@ interface CiOptions {
 }
 
 /**
- * The CI system: two roles that trust GitHub's OIDC provider, one per trust level:
+ * The CI system: GitHub's OIDC provider and two roles that trust it, one per
+ * trust level:
  *
  * - `GitHubActionsDeployRole` deploys. Only workflows running on `main` (merged,
  *   reviewed code) may assume it.
@@ -32,9 +33,9 @@ interface CiOptions {
  * Keep the PR subject off the deploy role. The `cdk-diff` job's author gate lives
  * in a workflow file the PR itself can edit, so it is not a security boundary.
  *
- * The provider itself is the account's, created once outside this app (README,
- * First-time setup) and referenced by its fixed ARN, so no Lambda-backed custom
- * resource manages it (#127).
+ * The provider is the native `AWS::IAM::OIDCProvider`, retained by its builder's
+ * default: AWS allows one per issuer per account, and every federated role
+ * depends on it.
  *
  * Each role is pinned with `at()` to its id from before this was a `compose()`,
  * so the fixed-name roles keep their logical IDs: CloudFormation can't replace
@@ -55,6 +56,11 @@ export function createCiSystem(options: CiOptions) {
 
   return compose(
     {
+      // Not referenced yet, so that adding it is the only change in the stack:
+      // the template has to be deployed with `cdk import`, which allows nothing
+      // else (#127). A plain deploy would try to create a second provider.
+      provider: at("GithubOidcProvider", githubActions.nativeProvider()),
+
       deployRole: at(
         "GitHubActionsDeployRole",
         retained(
@@ -88,7 +94,7 @@ export function createCiSystem(options: CiOptions) {
         ),
       ),
     },
-    { deployRole: [], diffRole: [] },
+    { provider: [], deployRole: [], diffRole: [] },
   ).afterBuild(
     outputs({
       GitHubActionsDeployRoleArn: {
