@@ -15,7 +15,7 @@ import { HealthCheckType } from "aws-cdk-lib/aws-route53";
 import { Source } from "aws-cdk-lib/aws-s3-deployment";
 import { EmailSubscription } from "aws-cdk-lib/aws-sns-subscriptions";
 
-import { compose, ref } from "@composurecdk/core";
+import { at, compose, ref } from "@composurecdk/core";
 import { createBudgetBuilder } from "@composurecdk/budgets";
 import {
   createHealthCheckAlarmBuilder,
@@ -130,77 +130,92 @@ export function createSystem(stacks: SystemStacks, options: SystemOptions) {
     },
   });
 
+  // `at.relative` keeps usEast1Alerts, budget, bucket and cdn where they are
+  // deployed when a key is renamed. app.test.ts ("logical IDs") says why each
+  // matters, and pins their logical IDs.
   return compose(
     {
       // No recommended alarms on the topic itself: they fire when it can't
       // deliver, so their email would never arrive.
-      usEast1Alerts: createTopicBuilder()
-        .displayName(`${domain} us-east-1 alerts`)
-        .addSubscription("email", new EmailSubscription(alertEmail))
-        .recommendedAlarms(false),
+      usEast1Alerts: at.relative(
+        "usEast1Alerts",
+        createTopicBuilder()
+          .displayName(`${domain} us-east-1 alerts`)
+          .addSubscription("email", new EmailSubscription(alertEmail))
+          .recommendedAlarms(false),
+      ),
 
-      budget: createBudgetBuilder()
-        .budgetName(`${domain}-monthly`)
-        .limit({ amount: 4, unit: "USD" })
-        .withRecommendedThresholds({ sns: alertsTopic })
-        // The budget's own threshold notifications already reach usEast1Alerts;
-        // an EstimatedCharges CloudWatch alarm on top would only duplicate them.
-        .recommendedAlarms(false),
+      budget: at.relative(
+        "budget",
+        createBudgetBuilder()
+          .budgetName(`${domain}-monthly`)
+          .limit({ amount: 4, unit: "USD" })
+          .withRecommendedThresholds({ sns: alertsTopic })
+          // The budget's own threshold notifications already reach usEast1Alerts;
+          // an EstimatedCharges CloudWatch alarm on top would only duplicate them.
+          .recommendedAlarms(false),
+      ),
 
       // SITE
-      bucket: createBucketBuilder()
-        .serverAccessLogs({
-          prefix: "logs/",
-          configure: (sub) => sub.lifecycleRules(LOG_BUCKET_LIFECYCLE_RULES),
-        })
-        .lifecycleRules([{ noncurrentVersionExpiration: Duration.days(30) }]),
-      cdn: createDistributionBuilder()
-        .comment(domain)
-        .domainNames([domain, www])
-        .certificate(certificate)
-        .defaultRootObject("index.html")
-        .priceClass(PriceClass.PRICE_CLASS_100)
-        .accessLogs({
-          prefix: "logs/",
-          configure: (sub) => sub.lifecycleRules(LOG_BUCKET_LIFECYCLE_RULES),
-        })
-        .origin(bucket.map((b) => S3BucketOrigin.withOriginAccessControl(b)))
-        .defaultBehavior({
-          viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-          responseHeadersPolicy,
-          functions: [
+      bucket: at.relative(
+        "bucket",
+        createBucketBuilder()
+          .serverAccessLogs({
+            prefix: "logs/",
+            configure: (sub) => sub.lifecycleRules(LOG_BUCKET_LIFECYCLE_RULES),
+          })
+          .lifecycleRules([{ noncurrentVersionExpiration: Duration.days(30) }]),
+      ),
+      cdn: at.relative(
+        "cdn",
+        createDistributionBuilder()
+          .comment(domain)
+          .domainNames([domain, www])
+          .certificate(certificate)
+          .defaultRootObject("index.html")
+          .priceClass(PriceClass.PRICE_CLASS_100)
+          .accessLogs({
+            prefix: "logs/",
+            configure: (sub) => sub.lifecycleRules(LOG_BUCKET_LIFECYCLE_RULES),
+          })
+          .origin(bucket.map((b) => S3BucketOrigin.withOriginAccessControl(b)))
+          .defaultBehavior({
+            viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            responseHeadersPolicy,
+            functions: [
+              {
+                eventType: FunctionEventType.VIEWER_REQUEST,
+                functionName: `${siteStack.stackName}-redirect`,
+                runtime: FunctionRuntime.JS_2_0,
+                code: FunctionCode.fromInline(buildRedirectFunctionCode(domain)),
+                comment: "www to apex 301 + pretty-URL rewrite",
+              },
+              {
+                eventType: FunctionEventType.VIEWER_RESPONSE,
+                functionName: `${siteStack.stackName}-cache-control`,
+                runtime: FunctionRuntime.JS_2_0,
+                code: FunctionCode.fromInline(buildCacheControlFunctionCode()),
+                comment: "Cache-Control and font Content-Type by file type",
+              },
+            ],
+          })
+          .errorResponses([
             {
-              eventType: FunctionEventType.VIEWER_REQUEST,
-              functionName: `${siteStack.stackName}-redirect`,
-              runtime: FunctionRuntime.JS_2_0,
-              code: FunctionCode.fromInline(buildRedirectFunctionCode(domain)),
-              comment: "www to apex 301 + pretty-URL rewrite",
+              httpStatus: 403,
+              responseHttpStatus: 404,
+              responsePagePath: "/404.html",
+              ttl: Duration.seconds(60),
             },
             {
-              eventType: FunctionEventType.VIEWER_RESPONSE,
-              functionName: `${siteStack.stackName}-cache-control`,
-              runtime: FunctionRuntime.JS_2_0,
-              code: FunctionCode.fromInline(buildCacheControlFunctionCode()),
-              comment: "Cache-Control and font Content-Type by file type",
+              httpStatus: 404,
+              responseHttpStatus: 404,
+              responsePagePath: "/404.html",
+              ttl: Duration.seconds(60),
             },
-          ],
-        })
-        .errorResponses([
-          {
-            httpStatus: 403,
-            responseHttpStatus: 404,
-            responsePagePath: "/404.html",
-            ttl: Duration.seconds(60),
-          },
-          {
-            httpStatus: 404,
-            responseHttpStatus: 404,
-            responsePagePath: "/404.html",
-            ttl: Duration.seconds(60),
-          },
-        ])
-        // CloudFront metrics only emit in us-east-1; alarms must live there too.
-        .recommendedAlarms(false),
+          ])
+          // CloudFront metrics only emit in us-east-1; alarms must live there too.
+          .recommendedAlarms(false),
+      ),
       cdnAlarms: createCloudFrontAlarmBuilder().distribution(ref<DistributionBuilderResult>("cdn")),
 
       // HEALTHCHECK — pings the public apex (which resolves via Cloudflare).

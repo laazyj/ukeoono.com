@@ -27,6 +27,13 @@ const CONFIG = {
   edgeRegion: "us-east-1",
 } as const;
 
+/**
+ * The id the site system builds under. Every logical ID in its three stacks
+ * starts with it, so changing it would replace nearly every resource. It is a
+ * constant, not `CONFIG.domain`, so changing the domain doesn't do that.
+ */
+const SYSTEM_ID = "uke-o-ono.com";
+
 export interface BuildAppOptions {
   /** AWS account ID. Required, so every stack has an explicit environment. */
   readonly account: string;
@@ -106,7 +113,7 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Buil
   createSystem(
     { usEast1AlertsStack, siteStack, cdnAlarmsStack },
     { domain: CONFIG.domain, siteContentPath, alertEmail, certArn },
-  ).build(app, CONFIG.domain);
+  ).build(app, SYSTEM_ID);
 
   return app;
 }

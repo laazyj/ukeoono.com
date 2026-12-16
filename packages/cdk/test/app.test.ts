@@ -177,6 +177,61 @@ describe("app synthesis", () => {
     });
   });
 
+  // These are deployed, and replacing one would fail on its alias or fixed name
+  // (the distribution, the functions, the budget), orphan a retained bucket and
+  // its data, or drop the topic's confirmed email subscription. A refactor that
+  // moves one, by renaming a key or the system id, fails here instead.
+  describe("logical IDs", () => {
+    const PINNED: {
+      stack: (typeof STACK_NAMES)[number];
+      type: string;
+      ids: string[];
+    }[] = [
+      {
+        stack: "UkeOOnoSiteStack",
+        type: "AWS::S3::Bucket",
+        ids: [
+          "ukeoonocombucket7278B393",
+          "ukeoonocombucketAccessLogs28AAD960",
+          "ukeoonocomcdnAccessLogsE0B1A89D",
+        ],
+      },
+      {
+        stack: "UkeOOnoSiteStack",
+        type: "AWS::CloudFront::Distribution",
+        ids: ["ukeoonocomcdn77D9C41B"],
+      },
+      {
+        stack: "UkeOOnoSiteStack",
+        type: "AWS::CloudFront::Function",
+        ids: [
+          "ukeoonocomcdnDefaultBehaviorViewerRequestFn1CA51F0E",
+          "ukeoonocomcdnDefaultBehaviorViewerResponseFn41F5B764",
+        ],
+      },
+      {
+        stack: "UkeOOnoUsEast1AlertsStack",
+        type: "AWS::SNS::Topic",
+        ids: ["ukeoonocomusEast1Alerts510483E2"],
+      },
+      {
+        stack: "UkeOOnoUsEast1AlertsStack",
+        type: "AWS::SNS::Subscription",
+        ids: ["ukeoonocomusEast1AlertsEmailSubscription9B53E3A1"],
+      },
+      {
+        stack: "UkeOOnoUsEast1AlertsStack",
+        type: "AWS::Budgets::Budget",
+        ids: ["ukeoonocombudget"],
+      },
+    ];
+
+    it.each(PINNED)("$stack keeps its $type logical IDs", ({ stack, type, ids }) => {
+      const found = Object.keys(stackTemplate(app, stack).findResources(type));
+      expect(found.sort()).toEqual(ids);
+    });
+  });
+
   // The four snapshots above are all ASCII today, so nothing else in this file
   // fails if the `templateTextPolicy` call is dropped from `buildApp`. This
   // pins it: synth must reject text CloudFormation would transliterate, which
