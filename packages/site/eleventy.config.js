@@ -13,7 +13,6 @@ export default function (eleventyConfig) {
     md.enable(["replacements", "smartquotes"]);
   });
 
-  // The stylesheet is built by a template instead (see "version-assets").
   eleventyConfig.addPassthroughCopy(
     { assets: "assets" },
     { filter: ["**", `!${path.basename(STYLESHEET)}`] },
@@ -54,25 +53,25 @@ export default function (eleventyConfig) {
   // Runs on every HTML page, so templates don't need to opt in. /assets/*
   // comes from assets/, everything else from static/ (the passthrough copies
   // above). Pages (.html, pretty URLs) and external links are left alone.
-  //
-  // The stylesheet's `url()`s are versioned the same way, and its own hash is
-  // taken after that rewrite, so a changed font or texture changes the
-  // stylesheet's URL too.
   const HTML_REF = /(?<=\b(?:src|href)=")[^"?#:]+\.[a-z0-9]+(?=")/gi;
   const CSS_REF = /(?<=\burl\(["']?)[^"'?#:()]+\.[a-z0-9]+(?=["']?\))/gi;
   const files = new Map();
   eleventyConfig.on("eleventy.before", () => files.clear());
-  // The bytes a site path is served with, and their hash; null if no such file.
+  // A site path's content hash (and, for the stylesheet, its rewritten body);
+  // null if no such file.
   const fileAt = (sitePath) => {
     if (!files.has(sitePath)) {
       const dir = sitePath.startsWith("/assets/") ? "" : "static";
       const source = path.join(import.meta.dirname, dir, sitePath);
+      const hashOf = (body) => createHash("sha256").update(body).digest("hex").slice(0, 10);
       let file = null;
-      if (existsSync(source)) {
-        const body = sitePath.endsWith(".css")
-          ? versionRefs(readFileSync(source, "utf8"), CSS_REF, sitePath)
-          : readFileSync(source);
-        file = { body, hash: createHash("sha256").update(body).digest("hex").slice(0, 10) };
+      if (sitePath === STYLESHEET) {
+        // Hashed after its url()s are versioned, so a changed font or texture
+        // changes the stylesheet's URL too.
+        const body = versionRefs(readFileSync(source, "utf8"), CSS_REF, sitePath);
+        file = { body, hash: hashOf(body) };
+      } else if (existsSync(source)) {
+        file = { hash: hashOf(readFileSync(source)) };
       }
       files.set(sitePath, file);
     }

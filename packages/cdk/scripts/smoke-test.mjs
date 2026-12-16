@@ -194,16 +194,18 @@ await step("cache-control: page revalidates, versioned CSS and its url()s immuta
     expect(res.status === 200, `stylesheet ${css} → ${res.status}`);
     const cssCc = res.headers.get("cache-control") ?? "";
     expect(cssCc.includes("immutable"), `stylesheet Cache-Control is "${cssCc}"`);
-    // Fonts and textures the stylesheet loads are versioned by the build too.
-    const refs = [...(await res.text()).matchAll(/url\(["']?([^"')]+)["']?\)/g)].map((m) => m[1]);
-    expect(refs.length > 0, "stylesheet has no url() references");
-    for (const ref of new Set(refs)) {
+    // Local refs only, as the build versions them: skip data: URIs and other hosts.
+    const refs = [...(await res.text()).matchAll(/url\(["']?([^"')]+)["']?\)/g)]
+      .map((m) => m[1])
+      .filter((ref) => !/^[a-z][a-z0-9+.-]*:/i.test(ref));
+    expect(refs.length > 0, "stylesheet has no local url() references");
+    await pool([...new Set(refs)], CONCURRENCY, async (ref) => {
       expect(ref.includes("?v="), `stylesheet url(${ref}) is not versioned`);
       const asset = await request(new URL(ref, cssUrl).href, { method: "HEAD" });
       expect(asset.status === 200, `stylesheet url(${ref}) → ${asset.status}`);
       const assetCc = asset.headers.get("cache-control") ?? "";
       expect(assetCc.includes("immutable"), `url(${ref}) Cache-Control is "${assetCc}"`);
-    }
+    });
   });
 });
 

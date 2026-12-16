@@ -52,8 +52,7 @@ packages: `@uke-o-ono/site` (Eleventy) and `@uke-o-ono/cdk` (composureCDK).
 The build appends a content hash (`?v=…`) to every local file a page links to
 (`version-assets` in `eleventy.config.js`), and the CDN caches those URLs for a
 year. Link static files with plain `src`/`href` attributes, or plain `url()`s in
-`assets/styles.css`, so the build can see them. The stylesheet is built, not
-copied, so its own hash covers those versioned URLs.
+`assets/styles.css`, so the build can see them.
 
 ## What this site is
 
