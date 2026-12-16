@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { buildApp } from "../src/app.js";
+import { CACHE_CONTROL } from "../src/cache-control-function.js";
 import type { Settings } from "../src/config.js";
 
 // A fixed dummy ARN so snapshots stay stable; shape matches a real us-east-1
@@ -134,6 +135,20 @@ describe("app synthesis", () => {
         "viewer-request": "UkeOOnoSiteStack-redirect",
         "viewer-response": "UkeOOnoSiteStack-cache-control",
       });
+    });
+
+    it("revalidates error pages via the response headers policy, keeping the security headers", () => {
+      const policy = onlyResource("UkeOOnoSiteStack", "AWS::CloudFront::ResponseHeadersPolicy");
+      expect(distribution().props.DistributionConfig).toMatchObject({
+        DefaultCacheBehavior: { ResponseHeadersPolicyId: { Ref: policy.id } },
+      });
+      const config = policy.props.ResponseHeadersPolicyConfig;
+      expect(config).toMatchObject({
+        CustomHeadersConfig: {
+          Items: [{ Header: "Cache-Control", Value: CACHE_CONTROL.revalidate, Override: false }],
+        },
+      });
+      expect(config).toHaveProperty("SecurityHeadersConfig.StrictTransportSecurity");
     });
   });
 

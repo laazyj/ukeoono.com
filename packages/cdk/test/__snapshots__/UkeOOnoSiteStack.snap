@@ -293,46 +293,6 @@
       "Type": "Custom::CrossRegionExportWriter",
       "UpdateReplacePolicy": "Delete",
     },
-    "ResponseHeaders84BC52D6": {
-      "Properties": {
-        "ResponseHeadersPolicyConfig": {
-          "Comment": "Security headers + Cache-Control for error pages",
-          "CustomHeadersConfig": {
-            "Items": [
-              {
-                "Header": "Cache-Control",
-                "Override": false,
-                "Value": "public, max-age=0, must-revalidate",
-              },
-            ],
-          },
-          "Name": "UkeOOnoSiteStackResponseHeadersA76D539D",
-          "SecurityHeadersConfig": {
-            "ContentTypeOptions": {
-              "Override": false,
-            },
-            "FrameOptions": {
-              "FrameOption": "SAMEORIGIN",
-              "Override": false,
-            },
-            "ReferrerPolicy": {
-              "Override": false,
-              "ReferrerPolicy": "strict-origin-when-cross-origin",
-            },
-            "StrictTransportSecurity": {
-              "AccessControlMaxAgeSec": 31536000,
-              "Override": false,
-            },
-            "XSSProtection": {
-              "ModeBlock": true,
-              "Override": false,
-              "Protection": true,
-            },
-          },
-        },
-      },
-      "Type": "AWS::CloudFront::ResponseHeadersPolicy",
-    },
     "ukeoonocombucket7278B393": {
       "DeletionPolicy": "Retain",
       "Properties": {
@@ -657,7 +617,7 @@
               },
             ],
             "ResponseHeadersPolicyId": {
-              "Ref": "ResponseHeaders84BC52D6",
+              "Ref": "ukeoonocomcdnResponseHeaders207FB67A",
             },
             "TargetOriginId": "UkeOOnoSiteStackukeoonocomcdnOrigin1894D2D48",
             "ViewerProtocolPolicy": "redirect-to-https",
@@ -893,6 +853,46 @@ function handler(event) {
         },
       },
       "Type": "AWS::CloudFront::OriginAccessControl",
+    },
+    "ukeoonocomcdnResponseHeaders207FB67A": {
+      "Properties": {
+        "ResponseHeadersPolicyConfig": {
+          "Comment": "Security headers + Cache-Control for error pages",
+          "CustomHeadersConfig": {
+            "Items": [
+              {
+                "Header": "Cache-Control",
+                "Override": false,
+                "Value": "public, max-age=0, must-revalidate",
+              },
+            ],
+          },
+          "Name": "UkeOOnoSiteStackukeoonocomcdnResponseHeadersAAA99404",
+          "SecurityHeadersConfig": {
+            "ContentTypeOptions": {
+              "Override": true,
+            },
+            "FrameOptions": {
+              "FrameOption": "SAMEORIGIN",
+              "Override": false,
+            },
+            "ReferrerPolicy": {
+              "Override": false,
+              "ReferrerPolicy": "strict-origin-when-cross-origin",
+            },
+            "StrictTransportSecurity": {
+              "AccessControlMaxAgeSec": 31536000,
+              "Override": false,
+            },
+            "XSSProtection": {
+              "ModeBlock": true,
+              "Override": false,
+              "Protection": true,
+            },
+          },
+        },
+      },
+      "Type": "AWS::CloudFront::ResponseHeadersPolicy",
     },
     "ukeoonocomdeployAwsCliLayer7C9A1EA7": {
       "Properties": {
