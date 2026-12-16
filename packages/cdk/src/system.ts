@@ -60,7 +60,7 @@ export interface SystemStacks {
  */
 const REDIRECT_FUNCTION_COMMENT = "www to apex 301 + pretty-URL rewrite";
 constraints.validate.templateText(REDIRECT_FUNCTION_COMMENT, "redirect function comment");
-const CACHE_CONTROL_FUNCTION_COMMENT = "Cache-Control by file type";
+const CACHE_CONTROL_FUNCTION_COMMENT = "Cache-Control and font Content-Type by file type";
 constraints.validate.templateText(CACHE_CONTROL_FUNCTION_COMMENT, "cache-control function comment");
 
 export interface SystemOptions {
