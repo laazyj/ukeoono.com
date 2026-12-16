@@ -34,17 +34,17 @@ type StackName = (typeof STACK_NAMES)[number];
 
 const stackNamed = (app: App, name: StackName) => Stack.of(app.node.findChild(name));
 
-const stackTemplate = (app: App, name: StackName) => Template.fromStack(stackNamed(app, name));
-
 describe("app synthesis", () => {
   let app: App;
-  let templates: Record<StackName, unknown>;
+  // Built once per stack: each `Template.fromStack` re-reads and re-checks the
+  // synthesized template.
+  let templates: Record<StackName, Template>;
   let assembly: CloudAssembly;
 
   beforeAll(() => {
     app = buildApp(SETTINGS);
     templates = Object.fromEntries(
-      STACK_NAMES.map((name) => [name, stackTemplate(app, name).toJSON()]),
+      STACK_NAMES.map((name) => [name, Template.fromStack(stackNamed(app, name))]),
     ) as typeof templates;
     // The assembly the templates above came from, not a second synth.
     assembly = app.synth();
@@ -56,7 +56,7 @@ describe("app synthesis", () => {
   // serializer pipeline runs; CDK asset hashes are normalised to a stable
   // placeholder there (see vitest.setup.ts).
   it.each(STACK_NAMES)("%s matches snapshot", async (name) => {
-    await expect(templates[name]).toMatchFileSnapshot(`./__snapshots__/${name}.snap`);
+    await expect(templates[name].toJSON()).toMatchFileSnapshot(`./__snapshots__/${name}.snap`);
   });
 
   // A CDK or library upgrade that starts warning (a deprecation, an alarm in a
@@ -81,7 +81,7 @@ describe("app synthesis", () => {
     UpdateReplacePolicy?: string;
   }
   const resourcesIn = (name: StackName, type: string) =>
-    Object.entries(stackTemplate(app, name).findResources(type) as Record<string, Resource>);
+    Object.entries(templates[name].findResources(type) as Record<string, Resource>);
 
   // The one resource of `type` in a stack, so a duplicate fails rather than
   // passing unseen.
@@ -355,7 +355,7 @@ describe("app synthesis", () => {
     const providerArn = `arn:aws:iam::${account}:oidc-provider/${GITHUB}`;
 
     beforeAll(() => {
-      template = stackTemplate(app, "UkeOOnoCiOidcStack");
+      template = templates.UkeOOnoCiOidcStack;
       roles = template.findResources("AWS::IAM::Role") as typeof roles;
     });
 
