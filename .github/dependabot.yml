@@ -11,14 +11,15 @@ updates:
     cooldown:
       default-days: 7
     # Room for the weekly group PRs plus the occasional standalone major.
-    open-pull-requests-limit: 10
+    open-pull-requests-limit: 15
     commit-message:
       prefix: chore
       include: scope
-    # A dependency joins the first group it matches, so the named groups come
-    # before the catch-all. Groups without update-types take majors too.
+    # Each named group takes every update type, so a family moves in one PR
+    # whatever the bump. Refreshed catch-all PRs ignore first-match group
+    # order, so the catch-all excludes every named group's patterns. Keep the
+    # lists in step.
     groups:
-      # Risky, so each gets its own PR whatever the bump.
       # CLI, library and constructs share the cloud assembly schema, and CDK
       # bumps churn the synth snapshots.
       aws-cdk:
@@ -32,42 +33,55 @@ updates:
       composurecdk:
         patterns:
           - "@composurecdk/*"
-      # vite is vitest's peer, so they move together.
+      # vite is vitest's peer, so they move together with their plugins.
       vitest:
         patterns:
-          - "vitest"
           - "vite"
-      # Lockstep sets: minors and patches ride in the catch-all, and these keep
-      # each set's majors in one PR.
+          - "vitest"
+          - "@vitest/*"
       nx:
         patterns:
           - "nx"
           - "@nx/*"
-        update-types:
-          - major
+      # typescript-eslint caps the eslint (and TypeScript) versions it
+      # supports, so it moves with eslint.
       eslint:
         patterns:
           - "eslint"
+          - "eslint-*"
           - "@eslint/*"
           - "typescript-eslint"
-          - "eslint-config-prettier"
-        update-types:
-          - major
       stylelint:
         patterns:
           - "stylelint"
-          - "stylelint-config-standard"
-        update-types:
-          - major
-      # Batch routine bumps into one PR; majors still come through on their own.
+          - "stylelint-*"
+      # Batch the remaining routine bumps; majors come through on their own.
       npm-minor-patch:
         update-types:
           - minor
           - patch
-        # Each gets its own PR. TypeScript minors aren't semver and
-        # typescript-eslint caps the range it supports; Eleventy bumps can
-        # quietly change the built site.
         exclude-patterns:
+          # The named groups above.
+          - "aws-cdk"
+          - "aws-cdk-lib"
+          - "constructs"
+          - "@composurecdk/*"
+          - "vite"
+          - "vitest"
+          - "@vitest/*"
+          - "nx"
+          - "@nx/*"
+          - "eslint"
+          - "eslint-*"
+          - "@eslint/*"
+          - "typescript-eslint"
+          - "stylelint"
+          - "stylelint-*"
+          # Each gets its own PR. TypeScript minors aren't semver and
+          # typescript-eslint caps the range it supports; Eleventy bumps can
+          # quietly change the built site; even a Prettier patch can reformat
+          # files and fail format:check.
+          - "prettier"
           - "typescript"
           - "@11ty/*"
     ignore:
