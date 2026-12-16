@@ -4,7 +4,10 @@ import {
   FunctionCode,
   FunctionEventType,
   FunctionRuntime,
+  HeadersFrameOption,
+  HeadersReferrerPolicy,
   PriceClass,
+  ResponseHeadersPolicy,
   ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import { S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
@@ -34,7 +37,7 @@ import {
 import { createTopicBuilder, type TopicBuilderResult } from "@composurecdk/sns";
 import { constraints, outputs } from "@composurecdk/cloudformation";
 
-import { buildCacheControlFunctionCode } from "./cache-control-function.js";
+import { buildCacheControlFunctionCode, CACHE_CONTROL } from "./cache-control-function.js";
 import { buildRedirectFunctionCode } from "./redirect-function.js";
 
 // 90 days: ample audit runway for a flyer site, well under the 731-day default.
@@ -113,6 +116,33 @@ export function createSystem(stacks: SystemStacks, options: SystemOptions) {
   // ref); CloudFront requires the ARN to be us-east-1, which it must already be.
   const certificate = Certificate.fromCertificateArn(siteStack, "SiteCert", certArn);
 
+  // CloudFront never runs the cache-control function on an error response (an
+  // origin 400+ or the custom 404 page), so the 404 page's Cache-Control comes
+  // from here. On every other response CloudFront adds these headers before the
+  // viewer-response function runs, and the function overwrites Cache-Control.
+  // Unlike S3 object metadata, policy headers don't change CloudFront's own
+  // caching. The security headers repeat the managed SECURITY_HEADERS policy
+  // this replaces: a behavior takes one policy, and a managed one can't be
+  // extended.
+  const responseHeadersPolicy = new ResponseHeadersPolicy(siteStack, "ResponseHeaders", {
+    comment: "Security headers + Cache-Control for error pages",
+    securityHeadersBehavior: {
+      strictTransportSecurity: { accessControlMaxAge: Duration.days(365), override: false },
+      contentTypeOptions: { override: false },
+      frameOptions: { frameOption: HeadersFrameOption.SAMEORIGIN, override: false },
+      referrerPolicy: {
+        referrerPolicy: HeadersReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN,
+        override: false,
+      },
+      xssProtection: { protection: true, modeBlock: true, override: false },
+    },
+    customHeadersBehavior: {
+      customHeaders: [
+        { header: "Cache-Control", value: CACHE_CONTROL.revalidate, override: false },
+      ],
+    },
+  });
+
   return compose(
     {
       // No recommended alarms on the topic itself: they fire when it can't
@@ -150,6 +180,7 @@ export function createSystem(stacks: SystemStacks, options: SystemOptions) {
         .origin(bucket.map((b) => S3BucketOrigin.withOriginAccessControl(b)))
         .defaultBehavior({
           viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+          responseHeadersPolicy,
           functions: [
             {
               eventType: FunctionEventType.VIEWER_REQUEST,

@@ -63,13 +63,6 @@ describe("cache-control function", () => {
     expect(cacheControl("/grunge.png")).toBe(CACHE_CONTROL.day);
   });
 
-  it("never lets an error response stick", () => {
-    expect(cacheControl("/missing.png", { status: 404 })).toBe(CACHE_CONTROL.revalidate);
-    expect(cacheControl("/assets/styles.css", { v: "x", status: 403 })).toBe(
-      CACHE_CONTROL.revalidate,
-    );
-  });
-
   it("keeps 304 Not Modified responses on the same policy", () => {
     expect(cacheControl("/", { status: 304 })).toBe(CACHE_CONTROL.revalidate);
     expect(cacheControl("/assets/styles.css", { v: "x", status: 304 })).toBe(
@@ -82,10 +75,9 @@ describe("cache-control function", () => {
     expect(contentType("/assets/fonts/anton-latin.woff2", { status: 304 })).toBe("font/woff2");
   });
 
-  it("leaves other content types, and error pages, as S3 sent them", () => {
+  it("leaves other content types as S3 sent them", () => {
     expect(contentType("/assets/styles.css", { v: "x" })).toBeUndefined();
     expect(contentType("/privacy/")).toBeUndefined();
     expect(contentType("/x.constructor")).toBeUndefined();
-    expect(contentType("/missing.woff2", { status: 404 })).toBeUndefined();
   });
 });

@@ -5,7 +5,7 @@
 //   1. Homepage 200 + site title + matching <meta name="build-sha">
 //   2. Sitemap 200 + valid XML with at least one <loc>
 //   3. Sample of sitemap URLs all return 200
-//   4. Unknown path returns 404 + custom 404 page body
+//   4. Unknown path returns 404 + custom 404 page body, revalidated on each visit
 //   5. www -> apex 301 canonicalisation
 //   6. Cache-Control: pages revalidate, the versioned stylesheet is immutable
 //
@@ -76,6 +76,15 @@ async function request(url, init = {}) {
 
 function expect(cond, message) {
   if (!cond) throw new Error(message);
+}
+
+// Exact match, so a doubled header (function and headers policy both adding
+// one) reads "a, b" and fails rather than passing a substring check.
+const IMMUTABLE = "public, max-age=31536000, immutable";
+const REVALIDATE = "public, max-age=0, must-revalidate";
+function expectCacheControl(res, expected, label) {
+  const cc = res.headers.get("cache-control");
+  expect(cc === expected, `${label} Cache-Control is "${cc}", expected "${expected}"`);
 }
 
 /** Crude but dependency-free: pull `<loc>…</loc>` values from a sitemap. */
@@ -156,7 +165,7 @@ await step(
 );
 
 // -------- 4. 404 path serves custom 404 page --------
-await step("unknown path → 404 + custom 404 body", async () => {
+await step("unknown path → 404 + custom 404 body, revalidated", async () => {
   const probePath = `/__smoke-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const res = await request(`${BASE_URL}${probePath}`, { redirect: "follow" });
   expect(res.status === 404, `expected 404, got ${res.status}`);
@@ -165,6 +174,7 @@ await step("unknown path → 404 + custom 404 body", async () => {
     body.includes(NOT_FOUND_MARKER),
     `404 body missing marker "${NOT_FOUND_MARKER}" — wrong page served?`,
   );
+  expectCacheControl(res, REVALIDATE, "404");
 });
 
 // -------- 5. www → apex canonicalisation --------
@@ -185,15 +195,13 @@ if (checkWww) {
 await step("cache-control: page revalidates, versioned CSS and its url()s immutable", async () => {
   await withRetry("cache-control", async () => {
     const page = await request(`${BASE_URL}/`, { redirect: "follow" });
-    const pageCc = page.headers.get("cache-control") ?? "";
-    expect(pageCc.includes("must-revalidate"), `homepage Cache-Control is "${pageCc}"`);
+    expectCacheControl(page, REVALIDATE, "homepage");
     const css = /href="([^"]*styles\.css\?v=[^"]+)"/.exec(await page.text())?.[1];
     expect(css !== undefined, "homepage has no versioned stylesheet (styles.css?v=…)");
     const cssUrl = new URL(css, `${BASE_URL}/`);
     const res = await request(cssUrl.href);
     expect(res.status === 200, `stylesheet ${css} → ${res.status}`);
-    const cssCc = res.headers.get("cache-control") ?? "";
-    expect(cssCc.includes("immutable"), `stylesheet Cache-Control is "${cssCc}"`);
+    expectCacheControl(res, IMMUTABLE, "stylesheet");
     // Local refs only, as the build versions them: skip data: URIs and other hosts.
     const refs = [...(await res.text()).matchAll(/url\(["']?([^"')]+)["']?\)/g)]
       .map((m) => m[1])
@@ -203,8 +211,7 @@ await step("cache-control: page revalidates, versioned CSS and its url()s immuta
       expect(ref.includes("?v="), `stylesheet url(${ref}) is not versioned`);
       const asset = await request(new URL(ref, cssUrl).href, { method: "HEAD" });
       expect(asset.status === 200, `stylesheet url(${ref}) → ${asset.status}`);
-      const assetCc = asset.headers.get("cache-control") ?? "";
-      expect(assetCc.includes("immutable"), `url(${ref}) Cache-Control is "${assetCc}"`);
+      expectCacheControl(asset, IMMUTABLE, `url(${ref})`);
     });
   });
 });

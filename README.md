@@ -72,12 +72,16 @@ Each section only renders when the entry has content for it.
 Browsers are told how long to keep each file by a CloudFront Function
 (`packages/cdk/src/cache-control-function.ts`, viewer-response):
 
-- **Pages** (and any error) revalidate on every visit, so changes show at once.
+- **Pages** revalidate on every visit, so changes show at once.
 - **Versioned assets** (`?v=<hash>`) are kept for a year. The site build adds
   a hash of each file's contents to every local file a page or the stylesheet
   links to (`version-assets` in `eleventy.config.js`), so a changed file
   always gets a new URL.
 - **Everything else** is kept for a day.
+
+CloudFront skips that function on error responses, so the 404 page gets its
+revalidate-every-visit header from the distribution's response headers policy
+(`system.ts`) instead.
 
 The same function labels `.woff2` fonts `font/woff2`, since the S3 upload
 can't guess that type and would serve them as `binary/octet-stream`.
