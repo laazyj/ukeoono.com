@@ -292,6 +292,31 @@ describe("app synthesis", () => {
       expect(federated.sort()).toEqual(["GitHubActionsDeployRole", "GitHubActionsDiffRole"]);
     });
 
+    // Only the provider and the two roles are retained (see app.ts): not their
+    // policies, nor the provider's handler Lambda and its role.
+    it("retains the OIDC provider and both CI roles, and nothing else", () => {
+      interface Policies {
+        DeletionPolicy?: string;
+        UpdateReplacePolicy?: string;
+      }
+      const resources = (template.toJSON() as { Resources: Record<string, Policies> }).Resources;
+      const policies = ({ DeletionPolicy, UpdateReplacePolicy }: Policies) => ({
+        DeletionPolicy,
+        UpdateReplacePolicy,
+      });
+      const retained = Object.entries(resources)
+        .filter(([, r]) => r.DeletionPolicy === "Retain" || r.UpdateReplacePolicy === "Retain")
+        .map(([id, r]) => [id, policies(r)]);
+      const roleId = (name: string) =>
+        Object.keys(roles).find((id) => roles[id].Properties.RoleName === name);
+      const both = { DeletionPolicy: "Retain", UpdateReplacePolicy: "Retain" };
+      expect(Object.fromEntries(retained)).toEqual({
+        [providerRef.Ref]: both,
+        [roleId("GitHubActionsDeployRole") ?? "deploy role"]: both,
+        [roleId("GitHubActionsDiffRole") ?? "diff role"]: both,
+      });
+    });
+
     // The pipeline's role must not redeploy its own trust policy, so the cdk
     // `deploy` script (what deploy.yml runs) names every stack except this one.
     it("leaves the CI stack out of the pipeline deploy", () => {

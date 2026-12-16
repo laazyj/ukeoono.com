@@ -47,6 +47,10 @@ export function createCiOidc(options: CiOidcOptions) {
 
   return compose(
     {
+      // Library gap (@composurecdk/iam 0.18): githubActions.provider() wraps CDK's
+      // custom-resource OpenIdConnectProvider, whose Lambda logs to a group with no
+      // retention. Moving to the native AWS::IAM::OIDCProvider is #127; drop this
+      // note when the custom resource is gone.
       provider: at("GithubOidcProvider", githubActions.provider()),
 
       deployRole: at(
