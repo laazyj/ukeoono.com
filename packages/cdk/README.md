@@ -22,7 +22,7 @@ composed system in [`src/app.ts`](./src/app.ts) holds two subsystems, the site
 | [`src/app.ts`](./src/app.ts)                             | Entry point. Builds the `App`, installs the app-wide policies, and composes the site and CI systems.                                                        |
 | [`src/stacks.ts`](./src/stacks.ts)                       | The four stacks: an environment and a description each, no resources.                                                                                       |
 | [`src/site-system.ts`](./src/site-system.ts)             | The site system: the `compose(...)` call that wires the bucket, CDN, health check, alarms and alert topic.                                                  |
-| [`src/ci-system.ts`](./src/ci-system.ts)                 | The CI system: the OIDC provider, and the deploy and diff roles `.github/workflows/` assume.                                                                |
+| [`src/ci-system.ts`](./src/ci-system.ts)                 | The CI system: the deploy and diff roles `.github/workflows/` assume, trusting the account's GitHub OIDC provider.                                          |
 | [`src/redirect-function.ts`](./src/redirect-function.ts) | The CloudFront viewer-request function source: `www`→apex 301 + pretty-URL → `index.html` rewrite. Only the string between the backticks ships to the edge. |
 | [`scripts/`](./scripts/)                                 | Post-deploy operational scripts: the live-site smoke test.                                                                                                  |
 | [`test/`](./test/)                                       | Vitest snapshot tests + functional assertions. Snapshots are committed and reviewed in PRs.                                                                 |
@@ -58,8 +58,10 @@ Three application stacks plus a standalone CI stack:
   health-check CloudWatch alarms. Both metric streams emit **only** in
   `us-east-1`, so the alarms must live there too (this is the only reason the
   app still spans two regions).
-- **`UkeOOnoCiOidcStack`** (`eu-west-2`) — GitHub OIDC provider and the
-  CI roles (`GitHubActionsDeployRole`, `GitHubActionsDiffRole`). Standalone;
+- **`UkeOOnoCiOidcStack`** (`eu-west-2`) — the CI roles
+  (`GitHubActionsDeployRole`, `GitHubActionsDiffRole`), trusting the account's
+  GitHub OIDC provider. The provider itself is not in the stack: it is created
+  once per account (First-time setup) and referenced by ARN. Standalone;
   deployed only from a workstation, never by CI.
 
 Every stack opts in to `crossRegionReferences: true` for the single
@@ -143,13 +145,18 @@ is `Confirmed`.
    and `.../us-east-1`.
 2. **Certificate** — do [DNS & certificate step 1](#1-request--validate-the-certificate-one-time)
    and note the ARN.
-3. **CI OIDC stack** — `ALERT_EMAIL=… CERT_ARN=… npm run cdk:deploy:stack -- UkeOOnoCiOidcStack`;
+3. **GitHub OIDC provider**, once per account, and skipped if the account
+   already has one for `token.actions.githubusercontent.com`:
+   `aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com`.
+   AWS allows one per issuer per account, so the app references it rather than
+   owning it.
+4. **CI OIDC stack** — `ALERT_EMAIL=… CERT_ARN=… npm run cdk:deploy:stack -- UkeOOnoCiOidcStack`;
    note the `GitHubActionsDeployRoleArn` and `GitHubActionsDiffRoleArn` outputs.
    CI never deploys this stack (it holds CI's own trust policy), so rerun this
    step by hand whenever `src/ci-system.ts` changes.
-4. **GitHub config** (see [CI bootstrap](#ci-bootstrap-one-time)).
-5. **Deploy** the rest (push to `main`, or `npm run cdk:deploy`).
-6. **DNS** — do [DNS & certificate step 2](#2-point-the-domain-at-cloudfront-after-the-first-deploy).
+5. **GitHub config** (see [CI bootstrap](#ci-bootstrap-one-time)).
+6. **Deploy** the rest (push to `main`, or `npm run cdk:deploy`).
+7. **DNS** — do [DNS & certificate step 2](#2-point-the-domain-at-cloudfront-after-the-first-deploy).
 
 ## CDK scripts
 

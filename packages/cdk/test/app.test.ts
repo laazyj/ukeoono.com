@@ -216,14 +216,18 @@ describe("app synthesis", () => {
 
     let template: Template;
     let roles: Record<string, { Properties: Record<string, unknown> }>;
-    let providerRef: { Ref: string };
+    // The account's provider, created outside the app and referenced by ARN.
+    const providerArn = `arn:aws:iam::${account}:oidc-provider/${GITHUB}`;
 
     beforeAll(() => {
       template = stackTemplate(app, "UkeOOnoCiOidcStack");
-      const providers = Object.keys(template.findResources("Custom::AWSCDKOpenIdConnectProvider"));
-      expect(providers).toHaveLength(1);
-      providerRef = { Ref: providers[0] };
       roles = template.findResources("AWS::IAM::Role") as typeof roles;
+    });
+
+    it("references the account's OIDC provider rather than managing it", () => {
+      template.resourceCountIs("Custom::AWSCDKOpenIdConnectProvider", 0);
+      template.resourceCountIs("AWS::IAM::OIDCProvider", 0);
+      template.resourceCountIs("AWS::Lambda::Function", 0);
     });
 
     // A CI role and the one policy attached to it: its permissions live there,
@@ -252,7 +256,7 @@ describe("app synthesis", () => {
         {
           Action: "sts:AssumeRoleWithWebIdentity",
           Effect: "Allow",
-          Principal: { Federated: providerRef },
+          Principal: { Federated: providerArn },
           Condition: {
             StringEquals: { [`${GITHUB}:aud`]: "sts.amazonaws.com" },
             StringLike: { [`${GITHUB}:sub`]: [subject] },
@@ -293,9 +297,8 @@ describe("app synthesis", () => {
       expect(federated.sort()).toEqual(["GitHubActionsDeployRole", "GitHubActionsDiffRole"]);
     });
 
-    // Only the provider and the two roles are retained (see ci-system.ts): not their
-    // policies, nor the provider's handler Lambda and its role.
-    it("retains the OIDC provider and both CI roles, and nothing else", () => {
+    // Only the two roles are retained (see ci-system.ts), not their policies.
+    it("retains both CI roles, and nothing else", () => {
       interface Policies {
         DeletionPolicy?: string;
         UpdateReplacePolicy?: string;
@@ -312,7 +315,6 @@ describe("app synthesis", () => {
         Object.keys(roles).find((id) => roles[id].Properties.RoleName === name);
       const both = { DeletionPolicy: "Retain", UpdateReplacePolicy: "Retain" };
       expect(Object.fromEntries(retained)).toEqual({
-        [providerRef.Ref]: both,
         [roleId("GitHubActionsDeployRole") ?? "deploy role"]: both,
         [roleId("GitHubActionsDiffRole") ?? "diff role"]: both,
       });

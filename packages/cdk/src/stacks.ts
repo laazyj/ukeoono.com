@@ -36,7 +36,7 @@ export function createStacks(app: App, account: string) {
   // pipeline leaves it out (see the cdk `deploy` script and its test).
   const ciStack = new Stack(app, "UkeOOnoCiOidcStack", {
     ...stackProps(CONFIG.primaryRegion),
-    description: `GitHub Actions OIDC provider + deploy and diff roles for ${CONFIG.github.owner}/${CONFIG.github.repo}.`,
+    description: `GitHub Actions deploy and diff roles for ${CONFIG.github.owner}/${CONFIG.github.repo}.`,
   });
 
   return { usEast1AlertsStack, siteStack, cdnAlarmsStack, ciStack };
