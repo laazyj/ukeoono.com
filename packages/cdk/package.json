@@ -35,6 +35,9 @@
             "env": "ALERT_EMAIL"
           },
           {
+            "env": "CERT_ARN"
+          },
+          {
             "env": "CDK_DEFAULT_ACCOUNT"
           },
           {

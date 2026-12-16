@@ -14,7 +14,7 @@
  * - Everything else (favicons, unversioned images): one day.
  *
  * CloudFront doesn't run this on error responses: see the response headers
- * policy in `system.ts`.
+ * policy in `site-system.ts`.
  *
  * It also sets `Content-Type: font/woff2` on web fonts. The site upload
  * (`BucketDeployment`, an `aws s3 sync`) guesses each object's type and has no

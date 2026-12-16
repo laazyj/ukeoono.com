@@ -9,16 +9,19 @@ no Route 53 hosted zone. The TLS certificate is validated by hand in Cloudflare
 and **imported by ARN**, and the apex / `www` records are CNAMEs in Cloudflare
 pointing at the CloudFront distribution. See [DNS & certificate](#dns--certificate).
 
-Built with [composureCDK](https://github.com/laazyj/composureCDK): the
-application stacks are wired declaratively as one composed system in
-[`src/system.ts`](./src/system.ts) and deploy together with `cdk deploy --all`.
+Built with [composureCDK](https://github.com/laazyj/composureCDK): one
+composed system in [`src/app.ts`](./src/app.ts) holds two subsystems, the site
+([`src/site-system.ts`](./src/site-system.ts)) and CI
+([`src/ci-system.ts`](./src/ci-system.ts)), each placed on its own stacks.
 
 ## File map
 
 | File                                                     | Role                                                                                                                                                        |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`src/app.ts`](./src/app.ts)                             | Entry point. Builds the `App`, the three application stacks, and the standalone CI OIDC stack. The top-of-file `CONFIG` block holds the domain and regions. |
-| [`src/system.ts`](./src/system.ts)                       | The composition root — the `compose(...)` call that wires every builder.                                                                                    |
+| [`src/config.ts`](./src/config.ts)                       | Configuration: `CONFIG` (domain, regions, GitHub repo) and `readSettings`, the one place that reads the environment and checks the account.                 |
+| [`src/app.ts`](./src/app.ts)                             | Entry point. Builds the `App`, installs the app-wide policies, and composes the site and CI systems.                                                        |
+| [`src/stacks.ts`](./src/stacks.ts)                       | The four stacks: an environment and a description each, no resources.                                                                                       |
+| [`src/site-system.ts`](./src/site-system.ts)             | The site system: the `compose(...)` call that wires the bucket, CDN, health check, alarms and alert topic.                                                  |
 | [`src/ci-system.ts`](./src/ci-system.ts)                 | The CI system: the OIDC provider, and the deploy and diff roles `.github/workflows/` assume.                                                                |
 | [`src/redirect-function.ts`](./src/redirect-function.ts) | The CloudFront viewer-request function source: `www`→apex 301 + pretty-URL → `index.html` rewrite. Only the string between the backticks ships to the edge. |
 | [`scripts/`](./scripts/)                                 | Post-deploy operational scripts: the live-site smoke test.                                                                                                  |
@@ -118,7 +121,8 @@ Pushes to `main` deploy automatically (see [Continuous deployment](#continuous-d
 The manual flow is the fallback for first-time bootstrap or emergencies.
 
 Required env: `ALERT_EMAIL` (subscribed to the alarm topic) and `CERT_ARN`
-(the issued us-east-1 cert ARN). Synth fails if either is unset. Authenticate to
+(the issued us-east-1 cert ARN). Synth fails if either is unset, or if your
+credentials are for another account than the cert's. Authenticate to
 the account first (`aws sso login`), then:
 
 ```sh

@@ -8,7 +8,7 @@ import {
   type RoleBuilderResult,
 } from "@composurecdk/iam";
 
-export interface CiOidcOptions {
+interface CiOptions {
   readonly githubOwner: string;
   readonly githubRepo: string;
   /** Every region the app deploys to: the roles reach the bootstrap roles there. */
@@ -16,7 +16,7 @@ export interface CiOidcOptions {
 }
 
 /**
- * Two roles, one per trust level:
+ * The CI system: GitHub's OIDC provider and two roles, one per trust level:
  *
  * - `GitHubActionsDeployRole` deploys. Only workflows running on `main` (merged,
  *   reviewed code) may assume it.
@@ -32,7 +32,7 @@ export interface CiOidcOptions {
  * `compose()`, so the provider and the fixed-name roles keep their logical IDs:
  * CloudFormation can't replace them.
  */
-export function createCiOidc(options: CiOidcOptions) {
+export function createCiSystem(options: CiOptions) {
   const { githubOwner: owner, githubRepo: repo, regions } = options;
 
   // The subject claims scope each role to this exact repo. Other repos mint
