@@ -351,20 +351,19 @@ describe("app synthesis", () => {
 
     let template: Template;
     let roles: Record<string, { Properties: Record<string, unknown> }>;
-    // The account's provider. The roles still trust it by ARN (#127).
-    const providerArn = `arn:aws:iam::${account}:oidc-provider/${GITHUB}`;
+    let provider: { id: string; props: Record<string, unknown> };
 
     beforeAll(() => {
       template = templates.UkeOOnoCiOidcStack;
       roles = template.findResources("AWS::IAM::Role") as typeof roles;
+      provider = onlyResource("UkeOOnoCiOidcStack", "AWS::IAM::OIDCProvider");
     });
 
     it("declares the GitHub OIDC provider natively, with no custom resource", () => {
       template.resourceCountIs("Custom::AWSCDKOpenIdConnectProvider", 0);
       template.resourceCountIs("AWS::Lambda::Function", 0);
-      // It was imported, so it must match the live provider; a changed Url
-      // would replace it.
-      const { props } = onlyResource("UkeOOnoCiOidcStack", "AWS::IAM::OIDCProvider");
+      // A changed Url would replace it, and AWS allows only one per issuer.
+      const { props } = provider;
       expect(props.Url).toBe(`https://${GITHUB}`);
       expect(props.ClientIdList).toEqual(["sts.amazonaws.com"]);
     });
@@ -395,7 +394,9 @@ describe("app synthesis", () => {
         {
           Action: "sts:AssumeRoleWithWebIdentity",
           Effect: "Allow",
-          Principal: { Federated: providerArn },
+          Principal: {
+            Federated: { Ref: provider.id },
+          },
           Condition: {
             StringEquals: { [`${GITHUB}:aud`]: "sts.amazonaws.com" },
             StringLike: { [`${GITHUB}:sub`]: [subject] },
@@ -454,7 +455,7 @@ describe("app synthesis", () => {
         Object.keys(roles).find((id) => roles[id].Properties.RoleName === name);
       const both = { DeletionPolicy: "Retain", UpdateReplacePolicy: "Retain" };
       expect(Object.fromEntries(retained)).toEqual({
-        [onlyResource("UkeOOnoCiOidcStack", "AWS::IAM::OIDCProvider").id]: both,
+        [provider.id]: both,
         [roleId("GitHubActionsDeployRole") ?? "deploy role"]: both,
         [roleId("GitHubActionsDiffRole") ?? "diff role"]: both,
       });
