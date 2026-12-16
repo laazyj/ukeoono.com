@@ -8,14 +8,12 @@ import {
   ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
 import { S3BucketOrigin } from "aws-cdk-lib/aws-cloudfront-origins";
-import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
 import { HealthCheckType } from "aws-cdk-lib/aws-route53";
 import { Source } from "aws-cdk-lib/aws-s3-deployment";
 import { EmailSubscription } from "aws-cdk-lib/aws-sns-subscriptions";
 
 import { compose, ref } from "@composurecdk/core";
 import { createBudgetBuilder } from "@composurecdk/budgets";
-import { alarmActionsPolicy } from "@composurecdk/cloudwatch";
 import {
   createHealthCheckAlarmBuilder,
   createHealthCheckBuilder,
@@ -32,7 +30,7 @@ import {
   type DistributionBuilderResult,
 } from "@composurecdk/cloudfront";
 import { createTopicBuilder, type TopicBuilderResult } from "@composurecdk/sns";
-import { constraints, outputs } from "@composurecdk/cloudformation";
+import { outputs } from "@composurecdk/cloudformation";
 
 import { buildCacheControlFunctionCode } from "./cache-control-function.js";
 import { buildRedirectFunctionCode } from "./redirect-function.js";
@@ -51,17 +49,6 @@ export interface SystemStacks {
    */
   readonly cdnAlarmsStack: Stack;
 }
-
-/**
- * The CloudFront Function's own comment lands at `FunctionConfig.Comment`, a
- * nested path `templateTextPolicy` documents as out of its reach, so the ASCII
- * rule is applied here by hand instead. Without it the one field that actually
- * held a non-ASCII character is the one field nothing guards.
- */
-const REDIRECT_FUNCTION_COMMENT = "www to apex 301 + pretty-URL rewrite";
-constraints.validate.templateText(REDIRECT_FUNCTION_COMMENT, "redirect function comment");
-const CACHE_CONTROL_FUNCTION_COMMENT = "Cache-Control by file type";
-constraints.validate.templateText(CACHE_CONTROL_FUNCTION_COMMENT, "cache-control function comment");
 
 export interface SystemOptions {
   /** Apex domain — e.g. `uke-o-ono.com`. `www.{domain}` is computed from it. */
@@ -156,14 +143,14 @@ export function createSystem(stacks: SystemStacks, options: SystemOptions) {
               functionName: `${siteStack.stackName}-redirect`,
               runtime: FunctionRuntime.JS_2_0,
               code: FunctionCode.fromInline(buildRedirectFunctionCode(domain)),
-              comment: REDIRECT_FUNCTION_COMMENT,
+              comment: "www to apex 301 + pretty-URL rewrite",
             },
             {
               eventType: FunctionEventType.VIEWER_RESPONSE,
               functionName: `${siteStack.stackName}-cache-control`,
               runtime: FunctionRuntime.JS_2_0,
               code: FunctionCode.fromInline(buildCacheControlFunctionCode()),
-              comment: CACHE_CONTROL_FUNCTION_COMMENT,
+              comment: "Cache-Control by file type",
             },
           ],
         })
@@ -248,20 +235,4 @@ export function createSystem(stacks: SystemStacks, options: SystemOptions) {
         },
       }),
     );
-}
-
-/**
- * Sends every alarm to `usEast1Alerts`. All of them live in `cdnAlarmsStack`,
- * because the metrics they watch only emit in us-east-1, and CloudWatch alarms
- * can only target same-region topics. App-level policy rather than an
- * `afterBuild` hook (composureCDK#784 §0/§1e): the call registers an Aspect,
- * so it reaches every alarm in the stack, however late that alarm is created.
- */
-export function applyAlarmActions(
-  stacks: SystemStacks,
-  topics: Record<"usEast1Alerts", TopicBuilderResult>,
-): void {
-  alarmActionsPolicy(stacks.cdnAlarmsStack, {
-    defaults: { alarmActions: [new SnsAction(topics.usEast1Alerts.topic)] },
-  });
 }
