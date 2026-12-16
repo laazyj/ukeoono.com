@@ -94,6 +94,7 @@
       "Type": "AWS::IAM::Role",
     },
     "GitHubActionsDeployRoleA6F4AD3D": {
+      "DeletionPolicy": "Retain",
       "Properties": {
         "AssumeRolePolicyDocument": {
           "Statement": [
@@ -124,6 +125,7 @@
         "RoleName": "GitHubActionsDeployRole",
       },
       "Type": "AWS::IAM::Role",
+      "UpdateReplacePolicy": "Retain",
     },
     "GitHubActionsDeployRoleDefaultPolicy3AC475A7": {
       "Properties": {
@@ -266,6 +268,7 @@
       "Type": "AWS::IAM::Policy",
     },
     "GitHubActionsDiffRoleF8094906": {
+      "DeletionPolicy": "Retain",
       "Properties": {
         "AssumeRolePolicyDocument": {
           "Statement": [
@@ -296,9 +299,10 @@
         "RoleName": "GitHubActionsDiffRole",
       },
       "Type": "AWS::IAM::Role",
+      "UpdateReplacePolicy": "Retain",
     },
     "GithubOidcProviderD8241A88": {
-      "DeletionPolicy": "Delete",
+      "DeletionPolicy": "Retain",
       "Properties": {
         "ClientIDList": [
           "sts.amazonaws.com",
@@ -314,7 +318,7 @@
         "Url": "https://token.actions.githubusercontent.com",
       },
       "Type": "Custom::AWSCDKOpenIdConnectProvider",
-      "UpdateReplacePolicy": "Delete",
+      "UpdateReplacePolicy": "Retain",
     },
   },
   "Rules": {
