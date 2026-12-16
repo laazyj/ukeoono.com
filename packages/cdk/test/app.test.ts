@@ -1,5 +1,6 @@
-import { CfnOutput, CfnResource, Stack, type App } from "aws-cdk-lib";
-import { Match, Template } from "aws-cdk-lib/assertions";
+import { CfnOutput, Stack, type App } from "aws-cdk-lib";
+import { Template } from "aws-cdk-lib/assertions";
+import { CfnTopic, CfnTopicPolicy } from "aws-cdk-lib/aws-sns";
 import type { CloudAssembly } from "aws-cdk-lib/cx-api";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -28,15 +29,15 @@ const STACK_NAMES = [
   "UkeOOnoCiOidcStack",
 ] as const;
 
-const stackNamed = (app: App, name: (typeof STACK_NAMES)[number]) =>
-  Stack.of(app.node.findChild(name));
+type StackName = (typeof STACK_NAMES)[number];
 
-const stackTemplate = (app: App, name: (typeof STACK_NAMES)[number]) =>
-  Template.fromStack(stackNamed(app, name));
+const stackNamed = (app: App, name: StackName) => Stack.of(app.node.findChild(name));
+
+const stackTemplate = (app: App, name: StackName) => Template.fromStack(stackNamed(app, name));
 
 describe("app synthesis", () => {
   let app: App;
-  let templates: Record<(typeof STACK_NAMES)[number], unknown>;
+  let templates: Record<StackName, unknown>;
   let assembly: CloudAssembly;
 
   beforeAll(() => {
@@ -73,107 +74,209 @@ describe("app synthesis", () => {
   // refactors. (2) They also illustrate the kinds of checks worth writing
   // against composureCDK output beyond the synth snapshot.
 
+  interface Resource {
+    Properties: Record<string, unknown>;
+    DeletionPolicy?: string;
+    UpdateReplacePolicy?: string;
+  }
+  const resourcesIn = (name: StackName, type: string) =>
+    Object.entries(stackTemplate(app, name).findResources(type) as Record<string, Resource>);
+
+  // The one resource of `type` in a stack, so a duplicate fails rather than
+  // passing unseen.
+  const onlyResource = (name: StackName, type: string) => {
+    const found = resourcesIn(name, type);
+    expect(found, `${name}: ${type}`).toHaveLength(1);
+    const [id, { Properties }] = found[0];
+    return { id, props: Properties };
+  };
+
+  // Every resource of `type` in every stack, so one added to any stack is
+  // checked too.
+  const everywhere = (type: string) =>
+    STACK_NAMES.flatMap((stack) =>
+      resourcesIn(stack, type).map(([id, resource]) => ({ stack, id, ...resource })),
+    );
+
   describe("CloudFront distribution", () => {
-    it("serves apex + www on the imported us-east-1 certificate", () => {
-      stackTemplate(app, "UkeOOnoSiteStack").hasResourceProperties(
-        "AWS::CloudFront::Distribution",
-        {
-          DistributionConfig: Match.objectLike({
-            Aliases: ["uke-o-ono.com", "www.uke-o-ono.com"],
-            ViewerCertificate: Match.objectLike({ AcmCertificateArn: CERT_ARN }),
-          }),
+    const distribution = () => onlyResource("UkeOOnoSiteStack", "AWS::CloudFront::Distribution");
+
+    it("serves apex + www on the imported us-east-1 certificate, over TLS 1.2 or later", () => {
+      expect(distribution().props.DistributionConfig).toMatchObject({
+        Aliases: ["uke-o-ono.com", "www.uke-o-ono.com"],
+        ViewerCertificate: {
+          AcmCertificateArn: CERT_ARN,
+          MinimumProtocolVersion: "TLSv1.2_2021",
+          SslSupportMethod: "sni-only",
         },
-      );
+      });
     });
 
     it("sets Cache-Control on every response with a viewer-response function", () => {
-      const template = stackTemplate(app, "UkeOOnoSiteStack");
-      template.hasResourceProperties("AWS::CloudFront::Distribution", {
-        DistributionConfig: Match.objectLike({
-          DefaultCacheBehavior: Match.objectLike({
-            FunctionAssociations: Match.arrayWith([
-              Match.objectLike({ EventType: "viewer-request" }),
-              Match.objectLike({ EventType: "viewer-response" }),
-            ]),
-          }),
-        }),
+      const { DefaultCacheBehavior } = distribution().props.DistributionConfig as {
+        DefaultCacheBehavior: {
+          FunctionAssociations: { EventType: string; FunctionARN: { "Fn::GetAtt": string[] } }[];
+        };
+      };
+      const names = Object.fromEntries(
+        resourcesIn("UkeOOnoSiteStack", "AWS::CloudFront::Function").map(([id, f]) => [
+          id,
+          f.Properties.Name,
+        ]),
+      );
+      const byEvent = Object.fromEntries(
+        DefaultCacheBehavior.FunctionAssociations.map((a) => [
+          a.EventType,
+          names[a.FunctionARN["Fn::GetAtt"][0]],
+        ]),
+      );
+      expect(byEvent).toEqual({
+        "viewer-request": "UkeOOnoSiteStack-redirect",
+        "viewer-response": "UkeOOnoSiteStack-cache-control",
       });
+    });
+  });
+
+  describe("S3 buckets", () => {
+    // Library defaults, pinned so a change to one fails here and not only in
+    // the snapshot.
+    it("blocks public access, and keeps every bucket and bucket policy on delete", () => {
+      const buckets = everywhere("AWS::S3::Bucket");
+      expect(buckets.length).toBeGreaterThan(0);
+      for (const { stack, id, DeletionPolicy, UpdateReplacePolicy, Properties } of buckets) {
+        expect(
+          {
+            DeletionPolicy,
+            UpdateReplacePolicy,
+            PublicAccessBlockConfiguration: Properties.PublicAccessBlockConfiguration,
+          },
+          `${stack}/${id}`,
+        ).toEqual({
+          DeletionPolicy: "Retain",
+          UpdateReplacePolicy: "Retain",
+          PublicAccessBlockConfiguration: {
+            BlockPublicAcls: true,
+            BlockPublicPolicy: true,
+            IgnorePublicAcls: true,
+            RestrictPublicBuckets: true,
+          },
+        });
+      }
+
+      const policies = everywhere("AWS::S3::BucketPolicy");
+      expect(policies.length).toBeGreaterThan(0);
+      for (const { stack, id, DeletionPolicy } of policies) {
+        expect(DeletionPolicy, `${stack}/${id}`).toBe("Retain");
+      }
     });
   });
 
   describe("budget", () => {
     it("limits monthly spend to 4 USD", () => {
-      stackTemplate(app, "UkeOOnoUsEast1AlertsStack").hasResourceProperties(
-        "AWS::Budgets::Budget",
-        {
-          Budget: Match.objectLike({
-            BudgetLimit: { Amount: 4, Unit: "USD" },
-            BudgetType: "COST",
-            TimeUnit: "MONTHLY",
-          }),
-        },
-      );
+      expect(
+        onlyResource("UkeOOnoUsEast1AlertsStack", "AWS::Budgets::Budget").props.Budget,
+      ).toMatchObject({
+        BudgetLimit: { Amount: 4, Unit: "USD" },
+        BudgetType: "COST",
+        TimeUnit: "MONTHLY",
+      });
     });
 
-    it("lets AWS Budgets publish to the alerts topic", () => {
-      const template = stackTemplate(app, "UkeOOnoUsEast1AlertsStack");
-      for (const Sid of ["AllowBudgetsPublish", "AllowPublishThroughSSLOnly"]) {
-        template.hasResourceProperties("AWS::SNS::TopicPolicy", {
-          PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Sid })]) },
-        });
-      }
+    it("lets only AWS Budgets publish to the alerts topic, and only over TLS", () => {
+      const topic = { Ref: onlyResource("UkeOOnoUsEast1AlertsStack", "AWS::SNS::Topic").id };
+      const { props } = onlyResource("UkeOOnoUsEast1AlertsStack", "AWS::SNS::TopicPolicy");
+      const { Statement, ...document } = props.PolicyDocument as { Statement: unknown[] };
+      expect(props.Topics).toEqual([topic]);
+      expect(document).toEqual({ Version: "2012-10-17" });
+      // Statement order means nothing to IAM.
+      expect(Statement).toHaveLength(2);
+      expect(Statement).toEqual(
+        expect.arrayContaining([
+          {
+            Sid: "AllowPublishThroughSSLOnly",
+            Action: "sns:Publish",
+            Condition: { Bool: { "aws:SecureTransport": "false" } },
+            Effect: "Deny",
+            Principal: "*",
+            Resource: topic,
+          },
+          {
+            Sid: "AllowBudgetsPublish",
+            Action: "SNS:Publish",
+            Effect: "Allow",
+            Principal: { Service: "budgets.amazonaws.com" },
+            Resource: topic,
+          },
+        ]),
+      );
     });
   });
 
   describe("health check", () => {
     it("polls the apex from the limited checker regions without paid latency measurement", () => {
-      stackTemplate(app, "UkeOOnoSiteStack").hasResourceProperties("AWS::Route53::HealthCheck", {
-        HealthCheckConfig: Match.objectLike({
-          MeasureLatency: false,
-          Regions: ["us-east-1", "us-west-2", "eu-west-1"],
-        }),
+      expect(
+        onlyResource("UkeOOnoSiteStack", "AWS::Route53::HealthCheck").props.HealthCheckConfig,
+      ).toMatchObject({
+        MeasureLatency: false,
+        Regions: ["us-east-1", "us-west-2", "eu-west-1"],
       });
     });
   });
 
-  describe("CDN alarms", () => {
-    // Recommended-alarm coverage from composureCDK — if this drops to zero,
-    // someone has flipped `recommendedAlarms(false)` on the cdn builder.
-    it("creates multiple CloudWatch alarms in the edge region", () => {
-      const template = stackTemplate(app, "UkeOOnoCdnAlarmsStack");
-      const alarmCount = Object.keys(template.findResources("AWS::CloudWatch::Alarm")).length;
-      expect(alarmCount).toBeGreaterThanOrEqual(5);
-    });
-  });
+  describe("alarms", () => {
+    const alarms = () => everywhere("AWS::CloudWatch::Alarm");
 
-  describe("alarm routing", () => {
+    // Every alarm in the app, by stack and what it watches (and which
+    // CloudFront Function, for a function's alarms). Losing one, gaining one,
+    // or a library default moving a threshold fails here. Each row: stack,
+    // namespace, metric, function, statistic, comparison, threshold,
+    // datapoints/evaluation periods, period, missing data.
+    it("watches the CDN and the health check from the edge region", () => {
+      const rows = alarms().map(({ stack, Properties }) => {
+        const { Dimensions, ...p } = Properties as Record<string, string | number | undefined> & {
+          Dimensions: { Name: string; Value: string }[];
+        };
+        const fn = Dimensions.find((d) => d.Name === "FunctionName")?.Value;
+        return [
+          stack,
+          p.Namespace,
+          p.MetricName,
+          fn,
+          p.Statistic ?? p.ExtendedStatistic,
+          p.ComparisonOperator,
+          p.Threshold,
+          [p.DatapointsToAlarm, p.EvaluationPeriods].join("/"),
+          p.Period,
+          p.TreatMissingData,
+        ]
+          .filter((field) => field !== undefined)
+          .join(" ");
+      });
+      expect(rows.sort()).toEqual([
+        "UkeOOnoCdnAlarmsStack AWS/CloudFront 5xxErrorRate Average GreaterThanThreshold 5 5/5 60 notBreaching",
+        "UkeOOnoCdnAlarmsStack AWS/CloudFront FunctionExecutionErrors UkeOOnoSiteStack-cache-control Sum GreaterThanThreshold 0 1/1 60 notBreaching",
+        "UkeOOnoCdnAlarmsStack AWS/CloudFront FunctionExecutionErrors UkeOOnoSiteStack-redirect Sum GreaterThanThreshold 0 1/1 60 notBreaching",
+        "UkeOOnoCdnAlarmsStack AWS/CloudFront FunctionThrottles UkeOOnoSiteStack-cache-control Sum GreaterThanThreshold 0 1/1 60 notBreaching",
+        "UkeOOnoCdnAlarmsStack AWS/CloudFront FunctionThrottles UkeOOnoSiteStack-redirect Sum GreaterThanThreshold 0 1/1 60 notBreaching",
+        "UkeOOnoCdnAlarmsStack AWS/CloudFront FunctionValidationErrors UkeOOnoSiteStack-cache-control Sum GreaterThanThreshold 0 1/1 60 notBreaching",
+        "UkeOOnoCdnAlarmsStack AWS/CloudFront FunctionValidationErrors UkeOOnoSiteStack-redirect Sum GreaterThanThreshold 0 1/1 60 notBreaching",
+        "UkeOOnoCdnAlarmsStack AWS/CloudFront OriginLatency p90 GreaterThanThreshold 5000 5/5 60 notBreaching",
+        "UkeOOnoCdnAlarmsStack AWS/Route53 HealthCheckStatus Minimum LessThanThreshold 1 1/1 60 breaching",
+      ]);
+    });
+
     // However an alarm is added, it must notify someone: the alerts topic, by
     // whatever reference CDK renders for it in the alarm's own stack.
     it("sends every alarm in every stack to the alerts topic", () => {
-      const topics = app.node
-        .findAll()
-        .filter(
-          (c): c is CfnResource =>
-            CfnResource.isCfnResource(c) && c.cfnResourceType === "AWS::SNS::Topic",
-        );
+      const topics = app.node.findAll().filter((c) => c instanceof CfnTopic);
       expect(topics).toHaveLength(1);
 
-      const alarms = STACK_NAMES.flatMap((name) => {
-        const stack = stackNamed(app, name);
-        const expected = [stack.resolve(topics[0].ref)];
-        const found = Template.fromStack(stack).findResources("AWS::CloudWatch::Alarm") as Record<
-          string,
-          { Properties: { AlarmActions?: unknown } }
-        >;
-        return Object.entries(found).map(([id, alarm]) => ({
-          alarm: `${name}/${id}`,
-          actions: alarm.Properties.AlarmActions,
-          expected,
-        }));
-      });
-      expect(alarms.length).toBeGreaterThan(0);
-      for (const { alarm, actions, expected } of alarms) {
-        expect(actions, alarm).toEqual(expected);
+      const found = alarms();
+      expect(found.length).toBeGreaterThan(0);
+      for (const { stack, id, Properties } of found) {
+        expect(Properties.AlarmActions, `${stack}/${id}`).toEqual([
+          stackNamed(app, stack).resolve(topics[0].ref),
+        ]);
       }
     });
   });
@@ -189,6 +292,23 @@ describe("app synthesis", () => {
       new CfnOutput(stack, "EmDash", { value: "x", description: "an em-dash — here" });
 
       expect(() => Template.fromStack(stack)).toThrow(/U\+2014/);
+    });
+  });
+
+  // Like the template text policy, nothing else fails if the
+  // `topicPolicyConflictPolicy` call is dropped from `buildApp`.
+  describe("topic policy conflict policy", () => {
+    it("fails synth on a second policy for the alerts topic", () => {
+      const policed = buildApp(SETTINGS);
+      const stack = stackNamed(policed, "UkeOOnoUsEast1AlertsStack");
+      const topic = stack.node.findAll().find((c) => c instanceof CfnTopic);
+      if (!topic) throw new Error("no alerts topic");
+      new CfnTopicPolicy(stack, "Rival", {
+        topics: [topic.ref],
+        policyDocument: { Version: "2012-10-17", Statement: [] },
+      });
+
+      expect(() => Template.fromStack(stack)).toThrow(/another topic policy/);
     });
   });
 
@@ -220,9 +340,9 @@ describe("app synthesis", () => {
 
     beforeAll(() => {
       template = stackTemplate(app, "UkeOOnoCiOidcStack");
-      const providers = Object.keys(template.findResources("Custom::AWSCDKOpenIdConnectProvider"));
-      expect(providers).toHaveLength(1);
-      providerRef = { Ref: providers[0] };
+      providerRef = {
+        Ref: onlyResource("UkeOOnoCiOidcStack", "Custom::AWSCDKOpenIdConnectProvider").id,
+      };
       roles = template.findResources("AWS::IAM::Role") as typeof roles;
     });
 
