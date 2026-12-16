@@ -1,55 +1,30 @@
-import { App, Stack } from "aws-cdk-lib";
+import { App } from "aws-cdk-lib";
+import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
 import { SnsAction } from "aws-cdk-lib/aws-cloudwatch-actions";
-import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { tagPolicy, templateTextPolicy } from "@composurecdk/cloudformation";
 import { alarmActionsPolicy } from "@composurecdk/cloudwatch";
-import { ref } from "@composurecdk/core";
+import { at, BUILD_SCOPE, compose, ref } from "@composurecdk/core";
 import { topicPolicyConflictPolicy, type TopicBuilderResult } from "@composurecdk/sns";
 
-import { createCiOidc } from "./ci-system.js";
-import { createSystem } from "./system.js";
+import { createCiSystem } from "./ci-system.js";
+import { CONFIG, readSettings, type Settings } from "./config.js";
+import { createSiteSystem } from "./site-system.js";
+import { createStacks } from "./stacks.js";
 
 /**
- * Edit-points for forking this app to a different domain. Everything domain-
- * specific lives here; the rest of the code reads from the values passed
- * through `createSystem()`.
- *
- * `edgeRegion` is fixed to `us-east-1` because that's where CloudFront and
- * Route 53 health-check metrics emit, so the alarms watching them must live
- * there. `primaryRegion` is otherwise free. (The ACM cert is created by hand
- * in us-east-1 and imported by ARN — see `certArn` — so it needs no stack.)
- */
-const CONFIG = {
-  domain: "uke-o-ono.com",
-  primaryRegion: "eu-west-2",
-  edgeRegion: "us-east-1",
-} as const;
-
-/**
- * Prefix of every logical ID in the site system's stacks, so changing it
- * replaces nearly every resource. Kept apart from `CONFIG.domain` so a domain
- * change doesn't.
+ * The id the system builds under, and the prefix of every logical ID in the
+ * site system's stacks, so changing it replaces nearly every resource. Kept
+ * apart from `CONFIG.domain` so a domain change doesn't.
  */
 const SYSTEM_ID = "uke-o-ono.com";
-
-export interface BuildAppOptions {
-  /** AWS account ID. Required, so every stack has an explicit environment. */
-  readonly account: string;
-  /** Directory whose contents are uploaded to the site bucket. */
-  readonly siteContentPath: string;
-  /** Email address subscribed to the alarm topic. */
-  readonly alertEmail: string;
-  /** ARN of the pre-validated us-east-1 ACM cert (validated in Cloudflare). */
-  readonly certArn: string;
-}
 
 /**
  * Constructs the App + stacks but does not call `synth()`. Tests import this
  * to snapshot the same wiring CDK actually deploys.
  */
-export function buildApp({ account, siteContentPath, alertEmail, certArn }: BuildAppOptions): App {
+export function buildApp({ account, siteContentPath, alertEmail, certArn }: Settings): App {
   const app = new App();
 
   // Fail synth on template text CloudFormation would transliterate, rather than
@@ -76,48 +51,37 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Buil
   // that, rather than find out when an alert never arrives.
   topicPolicyConflictPolicy(app);
 
-  // Both ends of a cross-region ref must opt in, so every stack sets the flag.
-  const stackProps = (region: string) => ({
-    env: { account, region },
-    crossRegionReferences: true,
-  });
+  const stacks = createStacks(app, account);
 
-  // Dedicated topic stack so it has no downstream deps and every us-east-1
-  // stack (cdnAlarms, future) can target the same topic without cycles.
-  const usEast1AlertsStack = new Stack(app, "UkeOOnoUsEast1AlertsStack", {
-    ...stackProps(CONFIG.edgeRegion),
-    description: "Notification topic + budget for us-east-1 alarms (CloudFront, health check).",
-  });
+  // Imported, not created: the cert is validated in Cloudflare and referenced by
+  // ARN. fromCertificateArn is a plain reference (no resource, no cross-stack
+  // ref); CloudFront requires the ARN to be us-east-1, which it must already be.
+  const certificate = Certificate.fromCertificateArn(stacks.siteStack, "SiteCert", certArn);
 
-  const siteStack = new Stack(app, "UkeOOnoSiteStack", {
-    ...stackProps(CONFIG.primaryRegion),
-    description: `Static site for ${CONFIG.domain} on CloudFront + S3.`,
-  });
-
-  // CloudFront and Route 53 health-check metrics emit only in us-east-1, so
-  // their alarms must live there. Reads the distribution id from siteStack.
-  const cdnAlarmsStack = new Stack(app, "UkeOOnoCdnAlarmsStack", {
-    ...stackProps(CONFIG.edgeRegion),
-    description: "CloudWatch alarms for site metrics that AWS only emits in us-east-1.",
-  });
-
-  // Standalone, and deployed only from a workstation: it holds CI's own trust
-  // policy, so the pipeline leaves it out (see the cdk `deploy` script and its
-  // test). No wiring through createSystem.
-  const ciOidcStack = new Stack(app, "UkeOOnoCiOidcStack", {
-    ...stackProps(CONFIG.primaryRegion),
-    description: "GitHub Actions OIDC provider + deploy and diff roles for laazyj/ukeoono.com.",
-  });
-  createCiOidc({
-    githubOwner: "laazyj",
-    githubRepo: "ukeoono.com",
-    regions: [CONFIG.primaryRegion, CONFIG.edgeRegion],
-  }).build(ciOidcStack, "ci");
-
-  createSystem(
-    { usEast1AlertsStack, siteStack, cdnAlarmsStack },
-    { domain: CONFIG.domain, siteContentPath, alertEmail, certArn },
-  ).build(app, SYSTEM_ID);
+  // The site and CI systems share no edges, and each places itself on its own
+  // stacks. The site was the whole system before CI joined it, so it is pinned
+  // to SYSTEM_ID to keep its construct paths, and so its logical IDs.
+  compose(
+    {
+      site: at(
+        SYSTEM_ID,
+        createSiteSystem(stacks, {
+          domain: CONFIG.domain,
+          siteContentPath,
+          alertEmail,
+          certificate,
+        }),
+      ),
+      ci: createCiSystem({
+        githubOwner: CONFIG.github.owner,
+        githubRepo: CONFIG.github.repo,
+        regions: [CONFIG.primaryRegion, CONFIG.edgeRegion],
+      }),
+    },
+    { site: [], ci: [] },
+  )
+    .withStacks({ site: BUILD_SCOPE, ci: stacks.ciStack })
+    .build(app, SYSTEM_ID);
 
   return app;
 }
@@ -125,17 +89,5 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Buil
 // Synth only when invoked as the cdk app entry. Importing from tests doesn't
 // trigger synth — keeps the wiring in one file without side-effecting on import.
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const requireEnv = (name: string, hint: string): string => {
-    const value = process.env[name];
-    if (!value) throw new Error(`${name} is required: ${hint}`);
-    return value;
-  };
-  buildApp({
-    // The cdk CLI sets this from the active credentials. Fail here rather than
-    // silently synthesise an env-agnostic app nobody intended to deploy.
-    account: requireEnv("CDK_DEFAULT_ACCOUNT", "log in to the target account first."),
-    siteContentPath: resolve(import.meta.dirname, "..", "..", "site", "dist"),
-    alertEmail: requireEnv("ALERT_EMAIL", "e.g. `export ALERT_EMAIL=you@example.com`."),
-    certArn: requireEnv("CERT_ARN", "the ARN of the us-east-1 ACM cert (validated in Cloudflare)."),
-  }).synth();
+  buildApp(readSettings(process.env)).synth();
 }

@@ -1,0 +1,43 @@
+import { Stack, type App } from "aws-cdk-lib";
+
+import { CONFIG } from "./config.js";
+
+/**
+ * The deployment units. Each stack carries an environment and a description,
+ * and nothing else: the systems place their components on them.
+ */
+export function createStacks(app: App, account: string) {
+  // Both ends of a cross-region ref must opt in, so every stack sets the flag.
+  const stackProps = (region: string) => ({
+    env: { account, region },
+    crossRegionReferences: true,
+  });
+
+  // Dedicated topic stack so it has no downstream deps and every us-east-1
+  // stack (cdnAlarms, future) can target the same topic without cycles.
+  const usEast1AlertsStack = new Stack(app, "UkeOOnoUsEast1AlertsStack", {
+    ...stackProps(CONFIG.edgeRegion),
+    description: "Notification topic + budget for us-east-1 alarms (CloudFront, health check).",
+  });
+
+  const siteStack = new Stack(app, "UkeOOnoSiteStack", {
+    ...stackProps(CONFIG.primaryRegion),
+    description: `Static site for ${CONFIG.domain} on CloudFront + S3.`,
+  });
+
+  // CloudFront and Route 53 health-check metrics emit only in us-east-1, so
+  // their alarms must live there. Reads the distribution id from siteStack.
+  const cdnAlarmsStack = new Stack(app, "UkeOOnoCdnAlarmsStack", {
+    ...stackProps(CONFIG.edgeRegion),
+    description: "CloudWatch alarms for site metrics that AWS only emits in us-east-1.",
+  });
+
+  // Deployed only from a workstation: it holds CI's own trust policy, so the
+  // pipeline leaves it out (see the cdk `deploy` script and its test).
+  const ciStack = new Stack(app, "UkeOOnoCiOidcStack", {
+    ...stackProps(CONFIG.primaryRegion),
+    description: `GitHub Actions OIDC provider + deploy and diff roles for ${CONFIG.github.owner}/${CONFIG.github.repo}.`,
+  });
+
+  return { usEast1AlertsStack, siteStack, cdnAlarmsStack, ciStack };
+}

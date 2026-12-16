@@ -1,5 +1,5 @@
 import { Duration, type Stack } from "aws-cdk-lib";
-import { Certificate } from "aws-cdk-lib/aws-certificatemanager";
+import type { ICertificate } from "aws-cdk-lib/aws-certificatemanager";
 import {
   FunctionCode,
   FunctionEventType,
@@ -41,7 +41,7 @@ import { buildRedirectFunctionCode } from "./redirect-function.js";
 // 90 days: ample audit runway for a flyer site, well under the 731-day default.
 const LOG_BUCKET_LIFECYCLE_RULES = [{ expiration: Duration.days(90) }];
 
-export interface SystemStacks {
+interface SiteStacks {
   /** SNS topic shared by every us-east-1 alarm. No downstream deps to avoid cycles. */
   readonly usEast1AlertsStack: Stack;
   /** S3 bucket, CloudFront distribution, bucket deployment, Route 53 health check. */
@@ -53,7 +53,7 @@ export interface SystemStacks {
   readonly cdnAlarmsStack: Stack;
 }
 
-export interface SystemOptions {
+interface SiteOptions {
   /** Apex domain — e.g. `uke-o-ono.com`. `www.{domain}` is computed from it. */
   readonly domain: string;
   /** Directory whose contents are uploaded to the site bucket. */
@@ -61,16 +61,17 @@ export interface SystemOptions {
   /** Email address subscribed to the alarm topic. */
   readonly alertEmail: string;
   /**
-   * ARN of a pre-validated ACM certificate (in `us-east-1`) covering the apex
-   * and `www`. DNS is hosted at Cloudflare, so the certificate is validated
-   * there by hand and imported here by ARN rather than created/validated in
-   * Route 53.
+   * The pre-validated ACM certificate (in `us-east-1`) covering the apex and
+   * `www`. DNS is hosted at Cloudflare, so the certificate is validated there
+   * by hand, and the app layer imports it by ARN rather than creating it here.
    */
-  readonly certArn: string;
+  readonly certificate: ICertificate;
 }
 
 /**
- * Wires the multi-stack system using composureCDK's `compose()` builder.
+ * The site system: bucket, CDN, health check, their alarms and the alert
+ * topic, wired with composureCDK's `compose()` builder and placed on its three
+ * stacks.
  *
  * DNS lives at Cloudflare (the domain is on Cloudflare Registrar, which pins the
  * nameservers), so this app owns no hosted zone or records. The apex/`www`
@@ -90,18 +91,14 @@ export interface SystemOptions {
  * every alarm lives in `cdnAlarmsStack` and targets the standalone
  * `usEast1Alerts` topic (no downstream deps) to keep the graph acyclic.
  */
-export function createSystem(stacks: SystemStacks, options: SystemOptions) {
+export function createSiteSystem(stacks: SiteStacks, options: SiteOptions) {
   const { usEast1AlertsStack, siteStack, cdnAlarmsStack } = stacks;
-  const { domain, siteContentPath, alertEmail, certArn } = options;
+  const { domain, siteContentPath, alertEmail, certificate } = options;
   const www = `www.${domain}`;
 
   const bucket = ref<BucketBuilderResult>("bucket").get("bucket");
   const distribution = ref<DistributionBuilderResult>("cdn").get("distribution");
   const alertsTopic = ref<TopicBuilderResult>("usEast1Alerts").get("topic");
-  // Imported, not created: the cert is validated in Cloudflare and referenced by
-  // ARN. fromCertificateArn is a plain reference (no resource, no cross-stack
-  // ref); CloudFront requires the ARN to be us-east-1, which it must already be.
-  const certificate = Certificate.fromCertificateArn(siteStack, "SiteCert", certArn);
 
   // CloudFront never runs the cache-control function on an error response (an
   // origin 400+ or the custom 404 page), so the 404 page's Cache-Control comes

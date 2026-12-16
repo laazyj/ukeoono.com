@@ -81,7 +81,7 @@ Browsers are told how long to keep each file by a CloudFront Function
 
 CloudFront skips that function on error responses, so the 404 page gets its
 revalidate-every-visit header from the distribution's response headers policy
-(`system.ts`) instead.
+(`site-system.ts`) instead.
 
 The same function labels `.woff2` fonts `font/woff2`, since the S3 upload
 can't guess that type and would serve them as `binary/octet-stream`.
@@ -90,7 +90,7 @@ Each deploy also invalidates CloudFront's own cache (`/*`).
 
 ## Configuration
 
-- **Domain** is centralised in `packages/cdk/src/app.ts` (`CONFIG.domain`).
+- **Domain** is centralised in `packages/cdk/src/config.ts` (`CONFIG.domain`).
 - **Google Analytics** is opt-in: set `GA_MEASUREMENT_ID` at build time to emit
   the GA4 tag and the cookie-consent banner. Unset = no analytics, no banner.
 

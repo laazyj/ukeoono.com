@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { buildApp, type BuildAppOptions } from "../src/app.js";
+import { buildApp } from "../src/app.js";
+import type { Settings } from "../src/config.js";
 
 // A fixed dummy ARN so snapshots stay stable; shape matches a real us-east-1
 // ACM cert ARN (the kind you'd validate in Cloudflare and import).
@@ -13,7 +14,7 @@ const CERT_ARN =
   "arn:aws:acm:us-east-1:111111111111:certificate/11111111-1111-1111-1111-111111111111";
 
 // One set of pinned inputs for every synth in this file.
-const APP_OPTIONS: BuildAppOptions = {
+const SETTINGS: Settings = {
   account: "111111111111",
   siteContentPath: resolve(import.meta.dirname, "fixtures", "site"),
   alertEmail: "alerts@example.invalid",
@@ -39,7 +40,7 @@ describe("app synthesis", () => {
   let assembly: CloudAssembly;
 
   beforeAll(() => {
-    app = buildApp(APP_OPTIONS);
+    app = buildApp(SETTINGS);
     templates = Object.fromEntries(
       STACK_NAMES.map((name) => [name, stackTemplate(app, name).toJSON()]),
     ) as typeof templates;
@@ -183,7 +184,7 @@ describe("app synthesis", () => {
   // is what keeps `cdk diff` quiet on stacks nobody touched.
   describe("template text policy", () => {
     it("fails synth on a character CloudFormation cannot store", () => {
-      const policed = buildApp(APP_OPTIONS);
+      const policed = buildApp(SETTINGS);
       const stack = stackNamed(policed, "UkeOOnoSiteStack");
       new CfnOutput(stack, "EmDash", { value: "x", description: "an em-dash — here" });
 
@@ -196,7 +197,7 @@ describe("app synthesis", () => {
     // what it may do, must fail here and be argued for in review, not just show
     // up as a snapshot diff.
     const GITHUB = "token.actions.githubusercontent.com";
-    const { account } = APP_OPTIONS;
+    const { account } = SETTINGS;
     const REGIONS = ["eu-west-2", "us-east-1"];
     // One exact ARN per bootstrap role and region.
     const bootstrapRoles = (kinds: string[]) =>
