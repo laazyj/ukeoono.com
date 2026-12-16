@@ -15,14 +15,14 @@ application stacks are wired declaratively as one composed system in
 
 ## File map
 
-| File                                                           | Role                                                                                                                                                        |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`src/app.ts`](./src/app.ts)                                   | Entry point. Builds the `App`, the three application stacks, and the standalone CI OIDC stack. The top-of-file `CONFIG` block holds the domain and regions. |
-| [`src/system.ts`](./src/system.ts)                             | The composition root — the `compose(...)` call that wires every builder.                                                                                    |
-| [`src/stacks/ci-oidc-stack.ts`](./src/stacks/ci-oidc-stack.ts) | Standalone OIDC provider + `GitHubActionsDeployRole` assumed by `.github/workflows/`.                                                                       |
-| [`src/redirect-function.ts`](./src/redirect-function.ts)       | The CloudFront viewer-request function source: `www`→apex 301 + pretty-URL → `index.html` rewrite. Only the string between the backticks ships to the edge. |
-| [`scripts/`](./scripts/)                                       | Post-deploy operational scripts: the live-site smoke test.                                                                                                  |
-| [`test/`](./test/)                                             | Vitest snapshot tests + functional assertions. Snapshots are committed and reviewed in PRs.                                                                 |
+| File                                                     | Role                                                                                                                                                        |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`src/app.ts`](./src/app.ts)                             | Entry point. Builds the `App`, the three application stacks, and the standalone CI OIDC stack. The top-of-file `CONFIG` block holds the domain and regions. |
+| [`src/system.ts`](./src/system.ts)                       | The composition root — the `compose(...)` call that wires every builder.                                                                                    |
+| [`src/ci-system.ts`](./src/ci-system.ts)                 | The CI system: the OIDC provider, and the deploy and diff roles `.github/workflows/` assume.                                                                |
+| [`src/redirect-function.ts`](./src/redirect-function.ts) | The CloudFront viewer-request function source: `www`→apex 301 + pretty-URL → `index.html` rewrite. Only the string between the backticks ships to the edge. |
+| [`scripts/`](./scripts/)                                 | Post-deploy operational scripts: the live-site smoke test.                                                                                                  |
+| [`test/`](./test/)                                       | Vitest snapshot tests + functional assertions. Snapshots are committed and reviewed in PRs.                                                                 |
 
 ## Stack architecture
 
@@ -142,7 +142,7 @@ is `Confirmed`.
 3. **CI OIDC stack** — `ALERT_EMAIL=… CERT_ARN=… npm run cdk:deploy:stack -- UkeOOnoCiOidcStack`;
    note the `GitHubActionsDeployRoleArn` and `GitHubActionsDiffRoleArn` outputs.
    CI never deploys this stack (it holds CI's own trust policy), so rerun this
-   step by hand whenever `src/stacks/ci-oidc-stack.ts` changes.
+   step by hand whenever `src/ci-system.ts` changes.
 4. **GitHub config** (see [CI bootstrap](#ci-bootstrap-one-time)).
 5. **Deploy** the rest (push to `main`, or `npm run cdk:deploy`).
 6. **DNS** — do [DNS & certificate step 2](#2-point-the-domain-at-cloudfront-after-the-first-deploy).
