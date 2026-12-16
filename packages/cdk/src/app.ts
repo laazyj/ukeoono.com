@@ -108,7 +108,11 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Buil
     ...stackProps(CONFIG.primaryRegion),
     description: "GitHub Actions OIDC provider + deploy and diff roles for laazyj/ukeoono.com.",
   });
-  addCiOidc(ciOidcStack, { githubOwner: "laazyj", githubRepo: "ukeoono.com" });
+  addCiOidc(ciOidcStack, {
+    githubOwner: "laazyj",
+    githubRepo: "ukeoono.com",
+    regions: [CONFIG.primaryRegion, CONFIG.edgeRegion],
+  });
 
   createSystem(
     { usEast1AlertsStack, siteStack, cdnAlarmsStack },

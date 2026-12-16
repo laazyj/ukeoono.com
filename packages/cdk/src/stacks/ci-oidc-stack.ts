@@ -1,14 +1,13 @@
 import { CfnOutput, type Stack } from "aws-cdk-lib";
 
-import { createRoleBuilder, createStatementBuilder, githubActions } from "@composurecdk/iam";
+import { cdkBootstrapGrants, createRoleBuilder, githubActions } from "@composurecdk/iam";
 
 export interface CiOidcOptions {
   readonly githubOwner: string;
   readonly githubRepo: string;
-  readonly cdkBootstrapQualifier?: string;
+  /** Every region the app deploys to: the roles reach the bootstrap roles there. */
+  readonly regions: readonly string[];
 }
-
-const DEFAULT_CDK_QUALIFIER = "hnb659fds";
 
 /**
  * Two roles, one per trust level:
@@ -24,12 +23,7 @@ const DEFAULT_CDK_QUALIFIER = "hnb659fds";
  * in a workflow file the PR itself can edit, so it is not a security boundary.
  */
 export function addCiOidc(stack: Stack, options: CiOidcOptions): void {
-  const qualifier = options.cdkBootstrapQualifier ?? DEFAULT_CDK_QUALIFIER;
-  const { githubOwner: owner, githubRepo: repo } = options;
-  // Pin the account: a wildcard would also reach the bootstrap roles of any
-  // other account that trusts this one (`cdk bootstrap --trust`).
-  const bootstrapRole = (kind: string) =>
-    `arn:aws:iam::${stack.account}:role/cdk-${qualifier}-${kind}-role-*`;
+  const { githubOwner: owner, githubRepo: repo, regions } = options;
 
   const { provider } = githubActions.provider().build(stack, "GithubOidcProvider");
 
@@ -48,20 +42,11 @@ export function addCiOidc(stack: Stack, options: CiOidcOptions): void {
       }),
     )
     .description(`GitHub Actions deploy role for ${owner}/${repo}.`)
-    // The role's only direct permission is to assume CDK's bootstrap roles in
-    // any region of this account. Those roles are the actual permission
-    // boundary for deploys; this matches CDK's intended OIDC pattern.
-    .addInlinePolicyStatements("AssumeCdkBootstrapRoles", [
-      createStatementBuilder()
-        .allow()
-        .actions(["sts:AssumeRole"])
-        .resources([
-          bootstrapRole("deploy"),
-          bootstrapRole("file-publishing"),
-          bootstrapRole("image-publishing"),
-          bootstrapRole("lookup"),
-        ]),
-    ])
+    // The role's only direct permission is to assume the CDK bootstrap roles a
+    // deploy uses, in this account and the app's regions. Those roles are the
+    // actual permission boundary for deploys; this matches CDK's intended OIDC
+    // pattern. No image-publishing: the app has no container assets.
+    .grant(cdkBootstrapGrants.assume(["deploy", "file-publishing", "lookup"], { regions }))
     .build(stack, "GitHubActionsDeployRole");
 
   const { role: diffRole } = createRoleBuilder()
@@ -78,12 +63,7 @@ export function addCiOidc(stack: Stack, options: CiOidcOptions): void {
     // Lookup role only: it is read-only (and denied kms:Decrypt), and it is what
     // a template-only `cdk diff` reads the deployed templates with. Never add the
     // deploy or publishing roles here.
-    .addInlinePolicyStatements("AssumeCdkLookupRole", [
-      createStatementBuilder()
-        .allow()
-        .actions(["sts:AssumeRole"])
-        .resources([bootstrapRole("lookup")]),
-    ])
+    .grant(cdkBootstrapGrants.assume(["lookup"], { regions }))
     .build(stack, "GitHubActionsDiffRole");
 
   new CfnOutput(stack, "GitHubActionsDeployRoleArn", {

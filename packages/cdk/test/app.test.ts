@@ -196,26 +196,54 @@ describe("app synthesis", () => {
     // what it may do, must fail here and be argued for in review, not just show
     // up as a snapshot diff.
     const GITHUB = "token.actions.githubusercontent.com";
-    const bootstrapRole = (kind: string) =>
-      `arn:aws:iam::${APP_OPTIONS.account}:role/cdk-hnb659fds-${kind}-role-*`;
-    const lookupRole = bootstrapRole("lookup");
+    const { account } = APP_OPTIONS;
+    const REGIONS = ["eu-west-2", "us-east-1"];
+    // One exact ARN per bootstrap role and region.
+    const bootstrapRoles = (kinds: string[]) =>
+      REGIONS.flatMap((region) =>
+        kinds.map((kind) => ({
+          "Fn::Join": [
+            "",
+            [
+              "arn:",
+              { Ref: "AWS::Partition" },
+              `:iam::${account}:role/cdk-hnb659fds-${kind}-role-${account}-${region}`,
+            ],
+          ],
+        })),
+      );
 
+    let template: Template;
     let roles: Record<string, { Properties: Record<string, unknown> }>;
     let providerRef: { Ref: string };
 
     beforeAll(() => {
-      const template = stackTemplate(app, "UkeOOnoCiOidcStack");
+      template = stackTemplate(app, "UkeOOnoCiOidcStack");
       const providers = Object.keys(template.findResources("Custom::AWSCDKOpenIdConnectProvider"));
       expect(providers).toHaveLength(1);
       providerRef = { Ref: providers[0] };
       roles = template.findResources("AWS::IAM::Role") as typeof roles;
     });
 
-    const roleNamed = (name: string) => {
-      const matches = Object.values(roles).filter((r) => r.Properties.RoleName === name);
+    // A CI role and the one policy attached to it: its permissions live there,
+    // not inline.
+    const ciRole = (name: string) => {
+      const matches = Object.entries(roles).filter(([, r]) => r.Properties.RoleName === name);
       expect(matches).toHaveLength(1);
-      return matches[0].Properties;
+      const [id, role] = matches[0];
+      const attached = Object.values(
+        template.findResources("AWS::IAM::Policy", { Properties: { Roles: [{ Ref: id }] } }),
+      ) as { Properties: { PolicyDocument: unknown } }[];
+      expect(attached).toHaveLength(1);
+      return { role: role.Properties, policy: attached[0].Properties.PolicyDocument };
     };
+
+    // A stack added in another region fails here, rather than at its first CI
+    // deploy with AccessDenied.
+    it("reaches the bootstrap roles in every region the app deploys to", () => {
+      const regions = app.node.children.filter(Stack.isStack).map((s) => s.region);
+      expect([...new Set(regions)].sort()).toEqual(REGIONS);
+    });
 
     const trustFor = (subject: string) => ({
       Version: "2012-10-17",
@@ -232,38 +260,28 @@ describe("app synthesis", () => {
       ],
     });
 
-    const assumeOnly = (policyName: string, resource: string | string[]) => [
-      {
-        PolicyName: policyName,
-        PolicyDocument: {
-          Version: "2012-10-17",
-          Statement: [{ Action: "sts:AssumeRole", Effect: "Allow", Resource: resource }],
-        },
-      },
-    ];
+    const assumeOnly = (resources: unknown[]) => ({
+      Version: "2012-10-17",
+      Statement: [{ Action: "sts:AssumeRole", Effect: "Allow", Resource: resources }],
+    });
 
     it("lets only main assume the deploy role", () => {
-      const role = roleNamed("GitHubActionsDeployRole");
+      const { role, policy } = ciRole("GitHubActionsDeployRole");
       expect(role.AssumeRolePolicyDocument).toEqual(
         trustFor("repo:laazyj/ukeoono.com:ref:refs/heads/main"),
       );
-      expect(role.Policies).toEqual(
-        assumeOnly("AssumeCdkBootstrapRoles", [
-          bootstrapRole("deploy"),
-          bootstrapRole("file-publishing"),
-          bootstrapRole("image-publishing"),
-          lookupRole,
-        ]),
-      );
+      expect(policy).toEqual(assumeOnly(bootstrapRoles(["deploy", "file-publishing", "lookup"])));
+      expect(role.Policies).toBeUndefined();
       expect(role.ManagedPolicyArns).toBeUndefined();
     });
 
     it("gives pull requests only the read-only lookup role", () => {
-      const role = roleNamed("GitHubActionsDiffRole");
+      const { role, policy } = ciRole("GitHubActionsDiffRole");
       expect(role.AssumeRolePolicyDocument).toEqual(
         trustFor("repo:laazyj/ukeoono.com:pull_request"),
       );
-      expect(role.Policies).toEqual(assumeOnly("AssumeCdkLookupRole", lookupRole));
+      expect(policy).toEqual(assumeOnly(bootstrapRoles(["lookup"])));
+      expect(role.Policies).toBeUndefined();
       expect(role.ManagedPolicyArns).toBeUndefined();
     });
 
