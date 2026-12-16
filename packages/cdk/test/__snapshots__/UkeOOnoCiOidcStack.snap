@@ -41,7 +41,7 @@
                 },
                 "StringLike": {
                   "token.actions.githubusercontent.com:sub": [
-                    "repo:laazyj/ukeoono.com:ref:refs/heads/main",
+                    "repo:laazyj/ukeoono.com:environment:production",
                   ],
                 },
               },
