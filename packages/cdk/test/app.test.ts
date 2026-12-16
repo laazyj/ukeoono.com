@@ -351,7 +351,7 @@ describe("app synthesis", () => {
 
     let template: Template;
     let roles: Record<string, { Properties: Record<string, unknown> }>;
-    // The account's provider, created outside the app and referenced by ARN.
+    // The account's provider. The roles still trust it by ARN (#127).
     const providerArn = `arn:aws:iam::${account}:oidc-provider/${GITHUB}`;
 
     beforeAll(() => {
@@ -359,10 +359,14 @@ describe("app synthesis", () => {
       roles = template.findResources("AWS::IAM::Role") as typeof roles;
     });
 
-    it("references the account's OIDC provider rather than managing it", () => {
+    it("declares the GitHub OIDC provider natively, with no custom resource", () => {
       template.resourceCountIs("Custom::AWSCDKOpenIdConnectProvider", 0);
-      template.resourceCountIs("AWS::IAM::OIDCProvider", 0);
       template.resourceCountIs("AWS::Lambda::Function", 0);
+      // It was imported, so it must match the live provider; a changed Url
+      // would replace it.
+      const { props } = onlyResource("UkeOOnoCiOidcStack", "AWS::IAM::OIDCProvider");
+      expect(props.Url).toBe(`https://${GITHUB}`);
+      expect(props.ClientIdList).toEqual(["sts.amazonaws.com"]);
     });
 
     // A CI role and the one policy attached to it: its permissions live there,
@@ -432,8 +436,8 @@ describe("app synthesis", () => {
       expect(federated.sort()).toEqual(["GitHubActionsDeployRole", "GitHubActionsDiffRole"]);
     });
 
-    // Only the two roles are retained (see ci-system.ts), not their policies.
-    it("retains both CI roles, and nothing else", () => {
+    // Not the roles' policies: a role left behind keeps no permissions.
+    it("retains the OIDC provider and both CI roles, and nothing else", () => {
       interface Policies {
         DeletionPolicy?: string;
         UpdateReplacePolicy?: string;
@@ -450,6 +454,7 @@ describe("app synthesis", () => {
         Object.keys(roles).find((id) => roles[id].Properties.RoleName === name);
       const both = { DeletionPolicy: "Retain", UpdateReplacePolicy: "Retain" };
       expect(Object.fromEntries(retained)).toEqual({
+        [onlyResource("UkeOOnoCiOidcStack", "AWS::IAM::OIDCProvider").id]: both,
         [roleId("GitHubActionsDeployRole") ?? "deploy role"]: both,
         [roleId("GitHubActionsDiffRole") ?? "diff role"]: both,
       });

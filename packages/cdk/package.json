@@ -15,6 +15,7 @@
     "synth": "cdk synth",
     "deploy": "cdk deploy UkeOOnoUsEast1AlertsStack UkeOOnoSiteStack UkeOOnoCdnAlarmsStack",
     "deploy:stack": "cdk deploy",
+    "import:stack": "cdk import",
     "diff": "cdk diff",
     "smoke": "node scripts/smoke-test.mjs"
   },
@@ -57,6 +58,12 @@
         "cache": false
       },
       "deploy:stack": {
+        "dependsOn": [
+          "build"
+        ],
+        "cache": false
+      },
+      "import:stack": {
         "dependsOn": [
           "build"
         ],

@@ -18,6 +18,7 @@
     "cdk:diff": "nx run @uke-o-ono/cdk:diff",
     "cdk:deploy": "nx run @uke-o-ono/cdk:deploy",
     "cdk:deploy:stack": "nx run @uke-o-ono/cdk:deploy:stack",
+    "cdk:import:stack": "nx run @uke-o-ono/cdk:import:stack",
     "site:smoke": "nx run @uke-o-ono/cdk:smoke",
     "site:build": "nx run @uke-o-ono/site:build",
     "site:start": "nx run @uke-o-ono/site:start",
