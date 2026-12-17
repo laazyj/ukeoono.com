@@ -119,7 +119,8 @@ terminates TLS with the ACM cert and the `www`→apex function runs at the edge.
 ## Deploying
 
 Pushes to `main` deploy automatically (see [Continuous deployment](#continuous-deployment)).
-The manual flow is the fallback for first-time bootstrap or emergencies.
+The manual flow is the fallback for first-time bootstrap or emergencies
+(see [If CI can't assume its role](#if-ci-cant-assume-its-role)).
 
 Required env: `ALERT_EMAIL` (subscribed to the alarm topic) and `CERT_ARN`
 (the issued us-east-1 cert ARN). Synth fails if either is unset, or if your
@@ -234,6 +235,44 @@ on `cdk-diff` is not a boundary), its build, and its dependencies' install
 scripts. So never give the PR subject anything that can write. Other repos mint
 tokens under their own subject, and GitHub gives fork PRs no OIDC token.
 `test/app.test.ts` pins both policies exactly.
+
+### If CI can't assume its role
+
+The symptom is a `configure-aws-credentials` step failing with
+`Not authorized to perform sts:AssumeRoleWithWebIdentity`, in `deploy` or in a
+PR's `cdk diff`. CI never deploys `UkeOOnoCiOidcStack`, so recover from a
+workstation: `aws sso login`, and export `ALERT_EMAIL` and `CERT_ARN` as in
+[Deploying](#deploying).
+
+1. **Diff the CI stack against `main`**, from an up-to-date `main` checkout:
+   ```sh
+   npm run cdk:diff -- UkeOOnoCiOidcStack --method=template
+   ```
+   - **It shows changes:** a trust change merged but was never deployed. This
+     is the usual cause, and recent `deploy` runs will have warned about it.
+     Deploy it ([First-time setup](#first-time-setup) step 5), then go to step 4.
+   - **No changes, but a recent change to `src/ci-system.ts` broke it:** go to
+     step 3.
+   - **No changes, and no recent trust change:** go to step 2.
+2. **Check the settings outside this repo.** Compare the stack's outputs with
+   the `AWS_DEPLOY_ROLE_ARN` and `AWS_DIFF_ROLE_ARN` secrets, and check the
+   `production` environment ([First-time setup](#first-time-setup) step 4):
+   ```sh
+   aws cloudformation describe-stacks --region eu-west-2 --stack-name UkeOOnoCiOidcStack \
+     --query "Stacks[0].Outputs" --output table
+   ```
+   Fix whichever is wrong, then go to step 4.
+3. **Roll back** to the commit before the one that broke it
+   (`git log --oneline -- packages/cdk/src/ci-system.ts`). Use a throwaway
+   worktree, so your checkout is untouched, and make sure no CI job is running:
+   ```sh
+   git worktree add ../ci-rollback <sha>
+   cd ../ci-rollback && npm ci
+   npm run cdk:deploy:stack -- UkeOOnoCiOidcStack
+   cd - && git worktree remove ../ci-rollback
+   ```
+   Then fix forward in a PR, and deploy the CI stack by hand once it merges.
+4. **Re-run the failed job**: `gh run rerun <run-id> --failed`.
 
 ## Tests
 
