@@ -25,7 +25,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - run: npm ci
@@ -38,8 +38,8 @@ jobs:
     # Runs the PR's code with AWS credentials, so only for PRs from people trusted with
     # this repository: an inclusion list, so bots (Dependabot, DependaBuddy, any added
     # later), forks and other contributors are all left out without being named.
-    # This gate is hygiene, not the boundary: a PR can edit this file, and `npm ci`
-    # runs dependency install scripts. The boundary is the role below, which trusts
+    # This gate is hygiene, not the boundary: a PR can edit this file, and its build
+    # runs with credentials. The boundary is the role below, which trusts
     # only the `pull_request` subject and can reach nothing but CDK's read-only lookup
     # role. Never point this job at the deploy role.
     #   - The PR comes from a branch in this repository, not a fork.
@@ -69,10 +69,11 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
-      - run: npm ci
+      # No install scripts where a token can be minted (see deploy.yml).
+      - run: npm ci --ignore-scripts
 
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         id: aws

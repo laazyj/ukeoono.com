@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 env:
   AWS_REGION: eu-west-2
@@ -19,11 +18,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # No OIDC token or secrets: the full install, scripts included, runs here.
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run verify
+
   deploy:
     name: deploy
+    needs: verify
     runs-on: ubuntu-latest
     # Must match the deploy role's trust (packages/cdk/src/ci-system.ts).
     environment: production
+    permissions:
+      contents: read
+      id-token: write
     env:
       ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
       CERT_ARN: ${{ vars.CERT_ARN }}
@@ -35,12 +56,13 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
-      - run: npm ci
-
-      - run: npm run verify
+      # No install scripts where a token can be minted. Nothing needs one (nx's
+      # postinstall is optional; native binaries are optional dependencies).
+      # The build and the CDK CLI still run with credentials.
+      - run: npm ci --ignore-scripts
 
       - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         id: aws
