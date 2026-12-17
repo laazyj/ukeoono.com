@@ -24,6 +24,7 @@ AWS deployment (S3 + CloudFront + ACM). DNS is hosted at Cloudflare — see the
 ## Common commands
 
 ```sh
+nvm use              # the Node version in .nvmrc (CI uses it too)
 npm install          # install workspace deps
 npm run site:start   # serve the site locally (Eleventy --serve)
 npm run verify       # format:check + build + lint + test (the CI gate)
