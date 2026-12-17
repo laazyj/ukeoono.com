@@ -156,7 +156,8 @@ is `Confirmed`.
 5. **CI OIDC stack** — `ALERT_EMAIL=… CERT_ARN=… npm run cdk:deploy:stack -- UkeOOnoCiOidcStack`;
    note the `GitHubActionsDeployRoleArn` and `GitHubActionsDiffRoleArn` outputs.
    CI never deploys this stack (it holds CI's own trust policy), so rerun this
-   step by hand whenever `src/ci-system.ts` changes.
+   step by hand whenever `src/ci-system.ts` changes. Until you do, each `deploy`
+   run on `main` ends with a warning that the stack has undeployed changes.
 6. **GitHub config** (see [CI bootstrap](#ci-bootstrap-one-time)).
 7. **Deploy** the rest (push to `main`, or `npm run cdk:deploy`).
 8. **DNS** — do [DNS & certificate step 2](#2-point-the-domain-at-cloudfront-after-the-first-deploy).
