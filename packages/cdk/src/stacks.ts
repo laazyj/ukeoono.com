@@ -1,4 +1,11 @@
-import { Stack, type App } from "aws-cdk-lib";
+import {
+  CliCredentialsStackSynthesizer,
+  DefaultStackSynthesizer,
+  Stack,
+  type App,
+  type ISynthesisSession,
+  type SynthesizeStackArtifactOptions,
+} from "aws-cdk-lib";
 
 import { CONFIG } from "./config.js";
 
@@ -33,11 +40,43 @@ export function createStacks(app: App, account: string) {
   });
 
   // Deployed only from a workstation: it holds CI's own trust policy, so the
-  // pipeline leaves it out (see the cdk `deploy` script and its test).
+  // pipeline leaves it out (see the cdk `deploy` script and its test). With CLI
+  // credentials, CloudFormation acts as the workstation principal rather than
+  // CDK's execution role, the pipeline's principal, so an SCP can deny the
+  // pipeline any change to CI's identity and still let this deploy through
+  // (#186). The stack has no assets to publish.
   const ciStack = new Stack(app, "UkeOOnoCiOidcStack", {
     ...stackProps(CONFIG.primaryRegion),
+    synthesizer: new CliCredentialsWithLookupSynthesizer(),
     description: `GitHub Actions deploy and diff roles for ${CONFIG.github.owner}/${CONFIG.github.repo}.`,
   });
 
   return { usEast1AlertsStack, siteStack, cdnAlarmsStack, ciStack };
+}
+
+/**
+ * Deploys with the caller's credentials, but still names CDK's read-only lookup
+ * role in the manifest, as `DefaultStackSynthesizer` does. A template-only `cdk
+ * diff` reads the deployed template through that role, so CI's diff and drift
+ * checks keep working without the CI roles reaching anything new.
+ */
+class CliCredentialsWithLookupSynthesizer extends CliCredentialsStackSynthesizer {
+  protected override emitArtifact(
+    session: ISynthesisSession,
+    options: SynthesizeStackArtifactOptions = {},
+  ) {
+    const { account, region } = this.boundStack;
+    const qualifier = DefaultStackSynthesizer.DEFAULT_QUALIFIER;
+    super.emitArtifact(session, {
+      ...options,
+      lookupRole: {
+        arn: DefaultStackSynthesizer.DEFAULT_LOOKUP_ROLE_ARN.replace("${Qualifier}", qualifier)
+          .replaceAll("${AWS::AccountId}", account)
+          .replace("${AWS::Region}", region),
+        // DefaultStackSynthesizer's own minimum for the lookup role.
+        requiresBootstrapStackVersion: 8,
+        bootstrapStackVersionSsmParameter: `/cdk-bootstrap/${qualifier}/version`,
+      },
+    });
+  }
 }
