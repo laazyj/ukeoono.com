@@ -40,7 +40,8 @@ jobs:
     name: deploy
     needs: verify
     runs-on: ubuntu-latest
-    # Must match the deploy role's trust (packages/cdk/src/ci-system.ts).
+    # The deploy role trusts this environment, this file's name and `main`
+    # (packages/cdk/src/ci-system.ts): renaming the file locks deploys out.
     environment: production
     permissions:
       contents: read

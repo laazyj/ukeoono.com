@@ -150,9 +150,9 @@ is `Confirmed`.
    `ALERT_EMAIL=… CERT_ARN=… npm run cdk:import:stack -- UkeOOnoCiOidcStack`
    (give its ARN when asked). Otherwise step 5 creates it.
 4. **`production` environment** in GitHub (Settings → Environments), with
-   deployment branches limited to `main`. Do this before step 5: the deploy role
-   trusts any job that names this environment, and GitHub creates an
-   unprotected one the first time a workflow names it.
+   deployment branches limited to `main`. Do this before step 5: GitHub creates
+   an unprotected one the first time a workflow names it. The deploy role also
+   checks the workflow and branch, but this keeps GitHub's own gate in place.
 5. **CI OIDC stack** — `ALERT_EMAIL=… CERT_ARN=… npm run cdk:deploy:stack -- UkeOOnoCiOidcStack`;
    note the `GitHubActionsDeployRoleArn` and `GitHubActionsDiffRoleArn` outputs.
    CI never deploys this stack (it holds CI's own trust policy), so rerun this
@@ -203,31 +203,30 @@ Configure GitHub (Settings → Secrets and variables → Actions):
 - **Environment `production`**, limited to `main`: created in
   [First-time setup](#first-time-setup) step 4, before the CI stack.
 
-There are two roles, one per trust level, and each trusts one exact subject
-claim:
+There are two roles, one per trust level. Each trusts one subject claim from
+this repo, matched by the repo's and owner's IDs as well as by name. Each accepts
+both `sub` forms, legacy (`repo:laazyj/ukeoono.com:…`) and immutable
+(`repo:laazyj@762145/ukeoono.com@1276126636:…`), so opting in to immutable
+subjects can't lock CI out.
 
-- `GitHubActionsDeployRole` trusts only `repo:laazyj/ukeoono.com:environment:production`
-  and may assume CDK's deploy, file-publishing and lookup roles. Only
-  `deploy.yml`'s job uses it, running in that environment. Trusting the
-  environment rather than the `main` branch keeps out other workflows that run
-  on `main` and can mint a token, such as `claude.yml`.
-- `GitHubActionsDiffRole` trusts only pull requests from this repo, matched by
-  its ID and its owner's ID as well as by name. It accepts both `sub` forms,
-  `repo:laazyj/ukeoono.com:pull_request` and the immutable
-  `repo:laazyj@762145/ukeoono.com@1276126636:pull_request`, so opting in to
-  immutable subjects can't lock it out. It may assume only CDK's read-only
-  lookup role. `pr.yml` uses it, with a template-only diff (a change-set diff
-  needs the deploy role).
+- `GitHubActionsDeployRole` trusts the `environment:production` subject, and
+  only from `deploy.yml` run on `main` (the token's `job_workflow_ref` and
+  `ref`). So AWS, not just the environment's settings, keeps out other
+  workflows and branches, such as `claude.yml` on `main`. It may assume CDK's
+  deploy, file-publishing and lookup roles.
+- `GitHubActionsDiffRole` trusts the `pull_request` subject and may assume only
+  CDK's read-only lookup role. `pr.yml` uses it, with a template-only diff (a
+  change-set diff needs the deploy role).
 
 Each role names exact bootstrap role ARNs for this account and the app's
 regions. A new region in `CONFIG` reaches the roles only after a manual deploy
 of `UkeOOnoCiOidcStack`.
 
-Both `sub` forms carry the owner and repo names, so renaming or transferring
-the repo needs the roles redeployed: update `CONFIG.github` (a transfer changes
-`ownerId` too), deploy `UkeOOnoCiOidcStack` from a workstation, then rename
-straight away (CI can't assume either role in between). Afterwards the repo
-emits the immutable form, which the deploy role doesn't accept yet (#185).
+Both `sub` forms and `job_workflow_ref` carry the owner and repo names, so
+renaming or transferring the repo needs the roles redeployed: update
+`CONFIG.github` (a transfer changes `ownerId` too), deploy `UkeOOnoCiOidcStack`
+from a workstation, then rename straight away (CI can't assume either role in
+between). Renaming `deploy.yml` locks deploys out the same way.
 
 PR jobs run unreviewed code: the PR's own copy of `pr.yml` (so the author gate
 on `cdk-diff` is not a boundary), its build, and its dependencies' install
