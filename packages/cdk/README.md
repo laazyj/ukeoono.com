@@ -182,9 +182,12 @@ Connect (no long-lived keys):
   commit's SHA in its `build-sha` tag (`BUILD_SHA`), so a PR that doesn't change
   the site shows no change to `UkeOOnoSiteStack` (as long as that base commit is
   what's deployed).
-- **`.github/workflows/deploy.yml`** — on push to `main`: verify, fresh
-  `site:build` (with `GITHUB_SHA` in a `<meta name="build-sha">` tag),
-  `cdk deploy` of the application stacks, and the smoke test.
+- **`.github/workflows/deploy.yml`** — on push to `main`: a `verify` job, then
+  a `deploy` job with a fresh `site:build` (with `GITHUB_SHA` in a
+  `<meta name="build-sha">` tag), `cdk deploy` of the application stacks, and
+  the smoke test. Only the `deploy` job can mint an OIDC token, and it installs
+  with `npm ci --ignore-scripts`, so dependency install scripts never run where
+  AWS credentials can be had.
 
 ### CI bootstrap (one-time)
 
