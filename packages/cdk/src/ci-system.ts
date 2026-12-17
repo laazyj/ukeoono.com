@@ -65,9 +65,12 @@ export function createCiSystem(options: CiOptions) {
       githubActions.principal({ owner, repo, provider: r.provider, subjects, conditions }),
     );
 
-  // Gap (composureCDK): `Subject.*` builds only the legacy `repo:<owner>/<repo>:…`
-  // form. A repo created, renamed or transferred after 15 July 2026, or opted in,
-  // emits `repo:<owner>@<ownerId>/<repo>@<repoId>:…` instead.
+  // Gap (@composurecdk/iam 0.18.1, laazyj/composureCDK#1053): `Subject.*` builds
+  // only the legacy `repo:<owner>/<repo>:…` form. A repo created, renamed or
+  // transferred after 15 July 2026, or opted in, emits the immutable
+  // `<owner>@<ownerId>/<repo>@<repoId>` form instead. Once `principal()` takes
+  // `ownerId` and `repoId`, pass them in `trusting` (once every role is pinned),
+  // replace each `pinned(s)` with `trusting([s])`, and delete these two helpers.
   const immutable =
     (subject: githubActions.SubjectFactory): githubActions.SubjectFactory =>
     () =>
