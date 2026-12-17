@@ -148,14 +148,18 @@ is `Confirmed`.
    `aws iam list-open-id-connect-providers` already lists
    `token.actions.githubusercontent.com`, import it first:
    `ALERT_EMAIL=… CERT_ARN=… npm run cdk:import:stack -- UkeOOnoCiOidcStack`
-   (give its ARN when asked). Otherwise step 4 creates it.
-4. **CI OIDC stack** — `ALERT_EMAIL=… CERT_ARN=… npm run cdk:deploy:stack -- UkeOOnoCiOidcStack`;
+   (give its ARN when asked). Otherwise step 5 creates it.
+4. **`production` environment** in GitHub (Settings → Environments), with
+   deployment branches limited to `main`. Do this before step 5: the deploy role
+   trusts any job that names this environment, and GitHub creates an
+   unprotected one the first time a workflow names it.
+5. **CI OIDC stack** — `ALERT_EMAIL=… CERT_ARN=… npm run cdk:deploy:stack -- UkeOOnoCiOidcStack`;
    note the `GitHubActionsDeployRoleArn` and `GitHubActionsDiffRoleArn` outputs.
    CI never deploys this stack (it holds CI's own trust policy), so rerun this
    step by hand whenever `src/ci-system.ts` changes.
-5. **GitHub config** (see [CI bootstrap](#ci-bootstrap-one-time)).
-6. **Deploy** the rest (push to `main`, or `npm run cdk:deploy`).
-7. **DNS** — do [DNS & certificate step 2](#2-point-the-domain-at-cloudfront-after-the-first-deploy).
+6. **GitHub config** (see [CI bootstrap](#ci-bootstrap-one-time)).
+7. **Deploy** the rest (push to `main`, or `npm run cdk:deploy`).
+8. **DNS** — do [DNS & certificate step 2](#2-point-the-domain-at-cloudfront-after-the-first-deploy).
 
 ## CDK scripts
 
@@ -192,13 +196,17 @@ Configure GitHub (Settings → Secrets and variables → Actions):
   `GA_MEASUREMENT_ID` (unset = no analytics tag / cookie banner).
 - **Branch protection on `main`:** require a PR and the `verify` + `cdk diff`
   checks.
+- **Environment `production`**, limited to `main`: created in
+  [First-time setup](#first-time-setup) step 4, before the CI stack.
 
 There are two roles, one per trust level, and each trusts one exact subject
 claim:
 
-- `GitHubActionsDeployRole` trusts only `repo:laazyj/ukeoono.com:ref:refs/heads/main`
+- `GitHubActionsDeployRole` trusts only `repo:laazyj/ukeoono.com:environment:production`
   and may assume CDK's deploy, file-publishing and lookup roles. Only
-  `deploy.yml` uses it.
+  `deploy.yml`'s job uses it, running in that environment. Trusting the
+  environment rather than the `main` branch keeps out other workflows that run
+  on `main` and can mint a token, such as `claude.yml`.
 - `GitHubActionsDiffRole` trusts only `repo:laazyj/ukeoono.com:pull_request` and
   may assume only CDK's read-only lookup role. `pr.yml` uses it, with a
   template-only diff (a change-set diff needs the deploy role).

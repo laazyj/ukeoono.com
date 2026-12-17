@@ -21,8 +21,9 @@ interface CiOptions {
  * The CI system: GitHub's OIDC provider and two roles that trust it, one per
  * trust level:
  *
- * - `GitHubActionsDeployRole` deploys. Only workflows running on `main` (merged,
- *   reviewed code) may assume it.
+ * - `GitHubActionsDeployRole` deploys. Only jobs in the `production` GitHub
+ *   environment may assume it; that environment must be limited to `main`
+ *   (merged, reviewed code). See the README's CI bootstrap for why (#129).
  * - `GitHubActionsDiffRole` previews. Pull-request workflows run unreviewed code
  *   (the PR's own workflow file, build and dependency install scripts), so this
  *   role can only reach CDK's read-only lookup role: enough for a template diff,
@@ -63,7 +64,7 @@ export function createCiSystem(options: CiOptions) {
         retained(
           createRoleBuilder()
             .roleName("GitHubActionsDeployRole")
-            .assumedBy(trusting(githubActions.Subject.branch("main")))
+            .assumedBy(trusting(githubActions.Subject.environment("production")))
             .description(`GitHub Actions deploy role for ${owner}/${repo}.`)
             // The role's only direct permission is to assume the CDK bootstrap roles a
             // deploy uses, in this account and the app's regions. Those roles are the

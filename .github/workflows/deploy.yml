@@ -22,6 +22,8 @@ jobs:
   deploy:
     name: deploy
     runs-on: ubuntu-latest
+    # Must match the deploy role's trust (packages/cdk/src/ci-system.ts).
+    environment: production
     env:
       ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
       CERT_ARN: ${{ vars.CERT_ARN }}

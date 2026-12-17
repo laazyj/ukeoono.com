@@ -410,10 +410,10 @@ describe("app synthesis", () => {
       Statement: [{ Action: "sts:AssumeRole", Effect: "Allow", Resource: resources }],
     });
 
-    it("lets only main assume the deploy role", () => {
+    it("lets only the production environment assume the deploy role", () => {
       const { role, policy } = ciRole("GitHubActionsDeployRole");
       expect(role.AssumeRolePolicyDocument).toEqual(
-        trustFor("repo:laazyj/ukeoono.com:ref:refs/heads/main"),
+        trustFor("repo:laazyj/ukeoono.com:environment:production"),
       );
       expect(policy).toEqual(assumeOnly(bootstrapRoles(["deploy", "file-publishing", "lookup"])));
       expect(role.Policies).toBeUndefined();
