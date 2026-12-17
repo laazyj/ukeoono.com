@@ -1,6 +1,7 @@
 import {
   CliCredentialsStackSynthesizer,
   DefaultStackSynthesizer,
+  PermissionsBoundary,
   Stack,
   type App,
   type ISynthesisSession,
@@ -14,10 +15,17 @@ import { CONFIG } from "./config.js";
  * and nothing else: the systems place their components on them.
  */
 export function createStacks(app: App, account: string) {
+  // Every role carries its region's `cdk bootstrap --example-permissions-boundary`
+  // policy: CDK's execution role can't create one without it, so a deploy can't
+  // mint an unbounded admin role (#186).
+  const permissionsBoundary = PermissionsBoundary.fromName(
+    "cdk-${Qualifier}-permissions-boundary-${AWS::AccountId}-${AWS::Region}",
+  );
   // Both ends of a cross-region ref must opt in, so every stack sets the flag.
   const stackProps = (region: string) => ({
     env: { account, region },
     crossRegionReferences: true,
+    permissionsBoundary,
   });
 
   // Dedicated topic stack so it has no downstream deps and every us-east-1

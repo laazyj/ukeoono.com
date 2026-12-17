@@ -34,6 +34,19 @@ type StackName = (typeof STACK_NAMES)[number];
 
 const stackNamed = (app: App, name: StackName) => Stack.of(app.node.findChild(name));
 
+// An IAM ARN that `cdk bootstrap` creates, e.g. `role/cdk-hnb659fds-lookup-role`,
+// as CDK renders it for this account and `region`.
+const bootstrapArn = (resource: string, region: string) => ({
+  "Fn::Join": [
+    "",
+    [
+      "arn:",
+      { Ref: "AWS::Partition" },
+      `:iam::${SETTINGS.account}:${resource}-${SETTINGS.account}-${region}`,
+    ],
+  ],
+});
+
 describe("app synthesis", () => {
   let app: App;
   // Built once per stack: each `Template.fromStack` re-reads and re-checks the
@@ -238,6 +251,18 @@ describe("app synthesis", () => {
     });
   });
 
+  // See createStacks: a deploy can't create a role without it (#186).
+  it("caps every role in every stack with its region's bootstrap permissions boundary", () => {
+    const roles = everywhere("AWS::IAM::Role");
+    expect(roles.length).toBeGreaterThan(0);
+    for (const { stack, id, Properties } of roles) {
+      const { region } = stackNamed(app, stack);
+      expect(Properties.PermissionsBoundary, `${stack}/${id}`).toEqual(
+        bootstrapArn("policy/cdk-hnb659fds-permissions-boundary", region),
+      );
+    }
+  });
+
   describe("alarms", () => {
     const alarms = () => everywhere("AWS::CloudWatch::Alarm");
 
@@ -332,21 +357,11 @@ describe("app synthesis", () => {
     // what it may do, must fail here and be argued for in review, not just show
     // up as a snapshot diff.
     const GITHUB = "token.actions.githubusercontent.com";
-    const { account } = SETTINGS;
     const REGIONS = ["eu-west-2", "us-east-1"];
     // One exact ARN per bootstrap role and region.
     const bootstrapRoles = (kinds: string[]) =>
       REGIONS.flatMap((region) =>
-        kinds.map((kind) => ({
-          "Fn::Join": [
-            "",
-            [
-              "arn:",
-              { Ref: "AWS::Partition" },
-              `:iam::${account}:role/cdk-hnb659fds-${kind}-role-${account}-${region}`,
-            ],
-          ],
-        })),
+        kinds.map((kind) => bootstrapArn(`role/cdk-hnb659fds-${kind}-role`, region)),
       );
 
     let template: Template;
