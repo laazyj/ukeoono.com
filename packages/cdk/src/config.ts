@@ -14,8 +14,13 @@ export const CONFIG = {
   domain: "uke-o-ono.com",
   primaryRegion: "eu-west-2",
   edgeRegion: "us-east-1",
-  /** The repository whose workflows the CI roles trust. */
-  github: { owner: "laazyj", repo: "ukeoono.com" },
+  /**
+   * The repository whose workflows the CI roles trust. The IDs are from the
+   * GitHub API (`gh api repos/<owner>/<repo>`: `.owner.id`, `.id`). Unlike the
+   * names they can't be reused, so a renamed or deleted repo's name can't be
+   * claimed to mint matching tokens (#185).
+   */
+  github: { owner: "laazyj", repo: "ukeoono.com", ownerId: "762145", repoId: "1276126636" },
 } as const;
 
 /** Everything the app takes from outside its code: the environment and the site build. */
