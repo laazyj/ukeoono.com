@@ -61,7 +61,8 @@ Three application stacks plus a standalone CI stack:
 - **`UkeOOnoCiOidcStack`** (`eu-west-2`) — the account's GitHub OIDC
   provider (a native `AWS::IAM::OIDCProvider`, retained) and the CI roles
   (`GitHubActionsDeployRole`, `GitHubActionsDiffRole`) that trust it.
-  Standalone; deployed only from a workstation, never by CI.
+  Standalone; deployed only from a workstation, never by CI, with the
+  workstation's own credentials rather than CDK's execution role (#186).
 
 Every stack opts in to `crossRegionReferences: true` for the single
 `SiteStack → CdnAlarmsStack` edge; deployment order is inferred from the
@@ -156,6 +157,9 @@ is `Confirmed`.
    checks the workflow and branch, but this keeps GitHub's own gate in place.
 5. **CI OIDC stack** — `ALERT_EMAIL=… CERT_ARN=… npm run cdk:deploy:stack -- UkeOOnoCiOidcStack`;
    note the `GitHubActionsDeployRoleArn` and `GitHubActionsDiffRoleArn` outputs.
+   CloudFormation acts as you here, not as CDK's execution role, so your
+   credentials need CloudFormation and IAM rights (an admin permission set has
+   them).
    CI never deploys this stack (it holds CI's own trust policy), so rerun this
    step by hand whenever `src/ci-system.ts` changes. Until you do, each `deploy`
    run on `main` ends with a warning that the stack has undeployed changes.

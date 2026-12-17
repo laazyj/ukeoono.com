@@ -443,6 +443,16 @@ describe("app synthesis", () => {
       expect(role.ManagedPolicyArns).toBeUndefined();
     });
 
+    // CloudFormation acts as the workstation deploying this stack, not CDK's
+    // execution role, so an SCP can tell the two apart (#186). The lookup role
+    // stays, for CI's template-only diff.
+    it("deploys the CI stack with CLI credentials, keeping the lookup role for diffs", () => {
+      const ci = assembly.getStackByName("UkeOOnoCiOidcStack");
+      expect(ci.assumeRoleArn).toBeUndefined();
+      expect(ci.cloudFormationExecutionRoleArn).toBeUndefined();
+      expect(ci.lookupRole).toEqual(assembly.getStackByName("UkeOOnoSiteStack").lookupRole);
+    });
+
     it("has no other role that GitHub can assume", () => {
       const federated = Object.values(roles)
         .filter((r) => JSON.stringify(r.Properties.AssumeRolePolicyDocument).includes("Federated"))
