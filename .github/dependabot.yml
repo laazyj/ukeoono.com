@@ -90,6 +90,10 @@ updates:
       # accepts 7.1, so merge it then and drop this entry.
       - dependency-name: "typescript"
         versions: [">=7.0.0 <7.1.0"]
+      # The Node types match the Node major in .nvmrc, so code can't use an
+      # API the runtime lacks. Move their major with .nvmrc, by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # Keep the SHA-pinned actions in the workflows current.
   - package-ecosystem: github-actions
