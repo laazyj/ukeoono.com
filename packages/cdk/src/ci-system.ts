@@ -11,8 +11,13 @@ import {
 } from "@composurecdk/iam";
 
 interface CiOptions {
-  readonly githubOwner: string;
-  readonly githubRepo: string;
+  /** The repository whose workflows may assume the roles, by name and by ID. */
+  readonly github: {
+    readonly owner: string;
+    readonly repo: string;
+    readonly ownerId: string;
+    readonly repoId: string;
+  };
   /** Every region the app deploys to: the roles reach the bootstrap roles there. */
   readonly regions: readonly string[];
 }
@@ -43,16 +48,39 @@ interface CiOptions {
  * no permissions.
  */
 export function createCiSystem(options: CiOptions) {
-  const { githubOwner: owner, githubRepo: repo, regions } = options;
+  const {
+    github: { owner, repo, ownerId, repoId },
+    regions,
+  } = options;
 
   // The subject claims scope each role to this exact repo. Other repos mint
   // tokens under their own `repo:<owner>/<name>:*` namespace. Pull requests from
   // forks do run in this repo's namespace, but GitHub withholds `id-token: write`
   // from them, so they cannot mint a token at all.
-  const trusting = (subject: githubActions.SubjectFactory) =>
+  const trusting = (
+    subjects: githubActions.SubjectFactory[],
+    conditions?: githubActions.PrincipalOptions["conditions"],
+  ) =>
     ref("provider", (r: OidcProviderNativeBuilderResult) =>
-      githubActions.principal({ owner, repo, provider: r.provider, subjects: [subject] }),
+      githubActions.principal({ owner, repo, provider: r.provider, subjects, conditions }),
     );
+
+  // Gap (composureCDK): `Subject.*` builds only the legacy `repo:<owner>/<repo>:…`
+  // form. A repo created, renamed or transferred after 15 July 2026, or opted in,
+  // emits `repo:<owner>@<ownerId>/<repo>@<repoId>:…` instead.
+  const immutable =
+    (subject: githubActions.SubjectFactory): githubActions.SubjectFactory =>
+    () =>
+      subject(`${owner}@${ownerId}/${repo}@${repoId}`);
+
+  // Also pins the repo and owner IDs, which can't be reused like names (#185).
+  // That makes trusting both `sub` forms safe, so opting in to the immutable
+  // form can't lock CI out.
+  const pinned = (subject: githubActions.SubjectFactory) =>
+    trusting([subject, immutable(subject)], {
+      StringEquals: { repository_id: repoId, repository_owner_id: ownerId },
+    });
+
   const roleArn = (key: string) => ref(key, (r: RoleBuilderResult) => r.role.roleArn);
 
   return compose(
@@ -64,7 +92,7 @@ export function createCiSystem(options: CiOptions) {
         retained(
           createRoleBuilder()
             .roleName("GitHubActionsDeployRole")
-            .assumedBy(trusting(githubActions.Subject.environment("production")))
+            .assumedBy(trusting([githubActions.Subject.environment("production")]))
             .description(`GitHub Actions deploy role for ${owner}/${repo}.`)
             // The role's only direct permission is to assume the CDK bootstrap roles a
             // deploy uses, in this account and the app's regions. Those roles are the
@@ -80,7 +108,7 @@ export function createCiSystem(options: CiOptions) {
         retained(
           createRoleBuilder()
             .roleName("GitHubActionsDiffRole")
-            .assumedBy(trusting(githubActions.Subject.pullRequest()))
+            .assumedBy(pinned(githubActions.Subject.pullRequest()))
             .description(
               `GitHub Actions read-only cdk diff role for ${owner}/${repo} pull requests.`,
             )

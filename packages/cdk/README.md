@@ -210,13 +210,23 @@ claim:
   `deploy.yml`'s job uses it, running in that environment. Trusting the
   environment rather than the `main` branch keeps out other workflows that run
   on `main` and can mint a token, such as `claude.yml`.
-- `GitHubActionsDiffRole` trusts only `repo:laazyj/ukeoono.com:pull_request` and
-  may assume only CDK's read-only lookup role. `pr.yml` uses it, with a
-  template-only diff (a change-set diff needs the deploy role).
+- `GitHubActionsDiffRole` trusts only pull requests from this repo, matched by
+  its ID and its owner's ID as well as by name. It accepts both `sub` forms,
+  `repo:laazyj/ukeoono.com:pull_request` and the immutable
+  `repo:laazyj@762145/ukeoono.com@1276126636:pull_request`, so opting in to
+  immutable subjects can't lock it out. It may assume only CDK's read-only
+  lookup role. `pr.yml` uses it, with a template-only diff (a change-set diff
+  needs the deploy role).
 
 Each role names exact bootstrap role ARNs for this account and the app's
 regions. A new region in `CONFIG` reaches the roles only after a manual deploy
 of `UkeOOnoCiOidcStack`.
+
+Both `sub` forms carry the owner and repo names, so renaming or transferring
+the repo needs the roles redeployed: update `CONFIG.github` (a transfer changes
+`ownerId` too), deploy `UkeOOnoCiOidcStack` from a workstation, then rename
+straight away (CI can't assume either role in between). Afterwards the repo
+emits the immutable form, which the deploy role doesn't accept yet (#185).
 
 PR jobs run unreviewed code: the PR's own copy of `pr.yml` (so the author gate
 on `cdk-diff` is not a boundary), its build, and its dependencies' install

@@ -388,7 +388,7 @@ describe("app synthesis", () => {
       expect([...new Set(regions)].sort()).toEqual(REGIONS);
     });
 
-    const trustFor = (subject: string) => ({
+    const trustFor = (subjects: string[], claims: Record<string, string> = {}) => ({
       Version: "2012-10-17",
       Statement: [
         {
@@ -398,8 +398,11 @@ describe("app synthesis", () => {
             Federated: { Ref: provider.id },
           },
           Condition: {
-            StringEquals: { [`${GITHUB}:aud`]: "sts.amazonaws.com" },
-            StringLike: { [`${GITHUB}:sub`]: [subject] },
+            StringEquals: {
+              [`${GITHUB}:aud`]: "sts.amazonaws.com",
+              ...Object.fromEntries(Object.entries(claims).map(([k, v]) => [`${GITHUB}:${k}`, v])),
+            },
+            StringLike: { [`${GITHUB}:sub`]: subjects },
           },
         },
       ],
@@ -413,17 +416,23 @@ describe("app synthesis", () => {
     it("lets only the production environment assume the deploy role", () => {
       const { role, policy } = ciRole("GitHubActionsDeployRole");
       expect(role.AssumeRolePolicyDocument).toEqual(
-        trustFor("repo:laazyj/ukeoono.com:environment:production"),
+        trustFor(["repo:laazyj/ukeoono.com:environment:production"]),
       );
       expect(policy).toEqual(assumeOnly(bootstrapRoles(["deploy", "file-publishing", "lookup"])));
       expect(role.Policies).toBeUndefined();
       expect(role.ManagedPolicyArns).toBeUndefined();
     });
 
-    it("gives pull requests only the read-only lookup role", () => {
+    it("gives pull requests from this repo, by name and ID, only the read-only lookup role", () => {
       const { role, policy } = ciRole("GitHubActionsDiffRole");
       expect(role.AssumeRolePolicyDocument).toEqual(
-        trustFor("repo:laazyj/ukeoono.com:pull_request"),
+        trustFor(
+          [
+            "repo:laazyj/ukeoono.com:pull_request",
+            "repo:laazyj@762145/ukeoono.com@1276126636:pull_request",
+          ],
+          { repository_id: "1276126636", repository_owner_id: "762145" },
+        ),
       );
       expect(policy).toEqual(assumeOnly(bootstrapRoles(["lookup"])));
       expect(role.Policies).toBeUndefined();

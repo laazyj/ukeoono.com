@@ -73,8 +73,7 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Sett
         }),
       ),
       ci: createCiSystem({
-        githubOwner: CONFIG.github.owner,
-        githubRepo: CONFIG.github.repo,
+        github: CONFIG.github,
         regions: [CONFIG.primaryRegion, CONFIG.edgeRegion],
       }),
     },
