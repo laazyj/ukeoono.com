@@ -82,6 +82,22 @@ jobs:
           CDK_DEFAULT_REGION: ${{ env.AWS_REGION }}
         run: npm run cdk:deploy -- --require-approval never
 
+      # UkeOOnoCiOidcStack is deployed by hand, so a merged change to it stays
+      # pending until someone does. Diff it against the assembly cdk deploy just
+      # wrote, read-only through CDK's lookup role, and warn but never fail (#188).
+      - name: check UkeOOnoCiOidcStack is deployed
+        working-directory: packages/cdk
+        env:
+          STACK: UkeOOnoCiOidcStack
+        run: |
+          if npx cdk diff "$STACK" --app cdk.out --method=template --fail; then
+            echo "$STACK matches this commit."
+          else
+            msg="$STACK has undeployed changes, or the check failed (see this step's log). Deploy it from a workstation: packages/cdk/README.md, First-time setup step 5."
+            echo "::warning title=$STACK::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: smoke test
         env:
           EXPECTED_SHA: ${{ github.sha }}
