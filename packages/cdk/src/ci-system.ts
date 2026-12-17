@@ -26,9 +26,10 @@ interface CiOptions {
  * The CI system: GitHub's OIDC provider and two roles that trust it, one per
  * trust level:
  *
- * - `GitHubActionsDeployRole` deploys. Only jobs in the `production` GitHub
- *   environment may assume it; that environment must be limited to `main`
- *   (merged, reviewed code). See the README's CI bootstrap for why (#129).
+ * - `GitHubActionsDeployRole` deploys. Only deploy.yml's job, run from `main` in
+ *   the `production` GitHub environment, may assume it. That environment must
+ *   also be limited to `main` (merged, reviewed code). See the README's CI
+ *   bootstrap for why (#129, #185).
  * - `GitHubActionsDiffRole` previews. Pull-request workflows run unreviewed code
  *   (the PR's own workflow file, build and dependency install scripts), so this
  *   role can only reach CDK's read-only lookup role: enough for a template diff,
@@ -53,36 +54,35 @@ export function createCiSystem(options: CiOptions) {
     regions,
   } = options;
 
-  // The subject claims scope each role to this exact repo. Other repos mint
-  // tokens under their own `repo:<owner>/<name>:*` namespace. Pull requests from
-  // forks do run in this repo's namespace, but GitHub withholds `id-token: write`
-  // from them, so they cannot mint a token at all.
-  const trusting = (
-    subjects: githubActions.SubjectFactory[],
-    conditions?: githubActions.PrincipalOptions["conditions"],
-  ) =>
-    ref("provider", (r: OidcProviderNativeBuilderResult) =>
-      githubActions.principal({ owner, repo, provider: r.provider, subjects, conditions }),
-    );
-
   // Gap (@composurecdk/iam 0.18.1, laazyj/composureCDK#1053): `Subject.*` builds
   // only the legacy `repo:<owner>/<repo>:…` form. A repo created, renamed or
   // transferred after 15 July 2026, or opted in, emits the immutable
   // `<owner>@<ownerId>/<repo>@<repoId>` form instead. Once `principal()` takes
-  // `ownerId` and `repoId`, pass them in `trusting` (once every role is pinned),
-  // replace each `pinned(s)` with `trusting([s])`, and delete these two helpers.
+  // `ownerId` and `repoId`, pass them there, drop the `repository_*` conditions
+  // and `immutable(subject)` from `trusting`, and delete this helper.
   const immutable =
     (subject: githubActions.SubjectFactory): githubActions.SubjectFactory =>
     () =>
       subject(`${owner}@${ownerId}/${repo}@${repoId}`);
 
-  // Also pins the repo and owner IDs, which can't be reused like names (#185).
-  // That makes trusting both `sub` forms safe, so opting in to the immutable
-  // form can't lock CI out.
-  const pinned = (subject: githubActions.SubjectFactory) =>
-    trusting([subject, immutable(subject)], {
-      StringEquals: { repository_id: repoId, repository_owner_id: ownerId },
-    });
+  // Each role trusts one subject claim, scoped to this exact repo. Other repos
+  // mint tokens under their own namespace, and GitHub withholds `id-token: write`
+  // from fork pull requests, so they cannot mint a token at all. The repo and
+  // owner IDs are pinned too, since a freed name can be claimed (#185). That
+  // makes trusting both `sub` forms safe, so opting in to the immutable form
+  // can't lock CI out.
+  const trusting = (subject: githubActions.SubjectFactory, claims: Record<string, string> = {}) =>
+    ref("provider", (r: OidcProviderNativeBuilderResult) =>
+      githubActions.principal({
+        owner,
+        repo,
+        provider: r.provider,
+        subjects: [subject, immutable(subject)],
+        conditions: {
+          StringEquals: { repository_id: repoId, repository_owner_id: ownerId, ...claims },
+        },
+      }),
+    );
 
   const roleArn = (key: string) => ref(key, (r: RoleBuilderResult) => r.role.roleArn);
 
@@ -95,7 +95,14 @@ export function createCiSystem(options: CiOptions) {
         retained(
           createRoleBuilder()
             .roleName("GitHubActionsDeployRole")
-            .assumedBy(trusting([githubActions.Subject.environment("production")]))
+            .assumedBy(
+              trusting(githubActions.Subject.environment("production"), {
+                job_workflow_ref: `${owner}/${repo}/.github/workflows/deploy.yml@${MAIN}`,
+                // Implied by `job_workflow_ref` for a top-level workflow; kept in
+                // case deploy.yml ever calls a reusable one.
+                ref: MAIN,
+              }),
+            )
             .description(`GitHub Actions deploy role for ${owner}/${repo}.`)
             // The role's only direct permission is to assume the CDK bootstrap roles a
             // deploy uses, in this account and the app's regions. Those roles are the
@@ -111,7 +118,7 @@ export function createCiSystem(options: CiOptions) {
         retained(
           createRoleBuilder()
             .roleName("GitHubActionsDiffRole")
-            .assumedBy(pinned(githubActions.Subject.pullRequest()))
+            .assumedBy(trusting(githubActions.Subject.pullRequest()))
             .description(
               `GitHub Actions read-only cdk diff role for ${owner}/${repo} pull requests.`,
             )
@@ -137,6 +144,8 @@ export function createCiSystem(options: CiOptions) {
     }),
   );
 }
+
+const MAIN = "refs/heads/main";
 
 /**
  * Retains the resource `select` picks from a component's result: its

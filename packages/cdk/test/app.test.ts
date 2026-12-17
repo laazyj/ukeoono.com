@@ -2,7 +2,7 @@ import { CfnOutput, Stack, type App } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { CfnTopic, CfnTopicPolicy } from "aws-cdk-lib/aws-sns";
 import type { CloudAssembly } from "aws-cdk-lib/cx-api";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -388,7 +388,7 @@ describe("app synthesis", () => {
       expect([...new Set(regions)].sort()).toEqual(REGIONS);
     });
 
-    const trustFor = (subjects: string[], claims: Record<string, string> = {}) => ({
+    const trustFor = (suffix: string, claims: Record<string, string> = {}) => ({
       Version: "2012-10-17",
       Statement: [
         {
@@ -398,11 +398,20 @@ describe("app synthesis", () => {
             Federated: { Ref: provider.id },
           },
           Condition: {
-            StringEquals: {
-              [`${GITHUB}:aud`]: "sts.amazonaws.com",
-              ...Object.fromEntries(Object.entries(claims).map(([k, v]) => [`${GITHUB}:${k}`, v])),
+            StringEquals: Object.fromEntries(
+              Object.entries({
+                aud: "sts.amazonaws.com",
+                repository_id: "1276126636",
+                repository_owner_id: "762145",
+                ...claims,
+              }).map(([k, v]) => [`${GITHUB}:${k}`, v]),
+            ),
+            StringLike: {
+              [`${GITHUB}:sub`]: [
+                `repo:laazyj/ukeoono.com:${suffix}`,
+                `repo:laazyj@762145/ukeoono.com@1276126636:${suffix}`,
+              ],
             },
-            StringLike: { [`${GITHUB}:sub`]: subjects },
           },
         },
       ],
@@ -413,10 +422,13 @@ describe("app synthesis", () => {
       Statement: [{ Action: "sts:AssumeRole", Effect: "Allow", Resource: resources }],
     });
 
-    it("lets only the production environment assume the deploy role", () => {
+    it("lets only deploy.yml on main, in the production environment, assume the deploy role", () => {
       const { role, policy } = ciRole("GitHubActionsDeployRole");
       expect(role.AssumeRolePolicyDocument).toEqual(
-        trustFor(["repo:laazyj/ukeoono.com:environment:production"]),
+        trustFor("environment:production", {
+          job_workflow_ref: "laazyj/ukeoono.com/.github/workflows/deploy.yml@refs/heads/main",
+          ref: "refs/heads/main",
+        }),
       );
       expect(policy).toEqual(assumeOnly(bootstrapRoles(["deploy", "file-publishing", "lookup"])));
       expect(role.Policies).toBeUndefined();
@@ -425,15 +437,7 @@ describe("app synthesis", () => {
 
     it("gives pull requests from this repo, by name and ID, only the read-only lookup role", () => {
       const { role, policy } = ciRole("GitHubActionsDiffRole");
-      expect(role.AssumeRolePolicyDocument).toEqual(
-        trustFor(
-          [
-            "repo:laazyj/ukeoono.com:pull_request",
-            "repo:laazyj@762145/ukeoono.com@1276126636:pull_request",
-          ],
-          { repository_id: "1276126636", repository_owner_id: "762145" },
-        ),
-      );
+      expect(role.AssumeRolePolicyDocument).toEqual(trustFor("pull_request"));
       expect(policy).toEqual(assumeOnly(bootstrapRoles(["lookup"])));
       expect(role.Policies).toBeUndefined();
       expect(role.ManagedPolicyArns).toBeUndefined();
@@ -468,6 +472,31 @@ describe("app synthesis", () => {
         [roleId("GitHubActionsDeployRole") ?? "deploy role"]: both,
         [roleId("GitHubActionsDiffRole") ?? "diff role"]: both,
       });
+    });
+
+    // The deploy role trusts one workflow by path. Renaming it, or deploying
+    // from another, would lock deploys out, so fail here instead.
+    it("trusts the only workflow that uses the deploy role", () => {
+      const { AssumeRolePolicyDocument: trust } = ciRole("GitHubActionsDeployRole").role as {
+        AssumeRolePolicyDocument: {
+          Statement: { Condition: Record<string, Record<string, string>> }[];
+        };
+      };
+      const condition = trust.Statement[0].Condition.StringEquals;
+      const trusted = /^laazyj\/ukeoono\.com\/(.+)@refs\/heads\/main$/.exec(
+        condition[`${GITHUB}:job_workflow_ref`],
+      )?.[1];
+      const root = resolve(import.meta.dirname, "..", "..", "..");
+      const workflows = readdirSync(resolve(root, ".github", "workflows")).map(
+        (f) => `.github/workflows/${f}`,
+      );
+      const users = workflows.filter((f) =>
+        readFileSync(resolve(root, f), "utf8").includes("secrets.AWS_DEPLOY_ROLE_ARN"),
+      );
+      expect(users).toEqual([trusted]);
+      expect(readFileSync(resolve(root, users[0]), "utf8")).toMatch(
+        /^\s+environment: production$/m,
+      );
     });
 
     // The pipeline's role must not redeploy its own trust policy, so the cdk

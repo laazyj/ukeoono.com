@@ -38,10 +38,15 @@
               "Condition": {
                 "StringEquals": {
                   "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:job_workflow_ref": "laazyj/ukeoono.com/.github/workflows/deploy.yml@refs/heads/main",
+                  "token.actions.githubusercontent.com:ref": "refs/heads/main",
+                  "token.actions.githubusercontent.com:repository_id": "1276126636",
+                  "token.actions.githubusercontent.com:repository_owner_id": "762145",
                 },
                 "StringLike": {
                   "token.actions.githubusercontent.com:sub": [
                     "repo:laazyj/ukeoono.com:environment:production",
+                    "repo:laazyj@762145/ukeoono.com@1276126636:environment:production",
                   ],
                 },
               },
