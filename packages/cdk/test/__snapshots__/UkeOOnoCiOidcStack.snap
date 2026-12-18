@@ -39,7 +39,7 @@
                 "StringLike": {
                   "token.actions.githubusercontent.com:sub": [
                     "repo:laazyj/ukeoono.com:environment:production",
-                    "repo:laazyj@762145/ukeoono.com@1276126636:environment:production",
+                    "repo:*@762145/*@1276126636:environment:production",
                   ],
                 },
               },
@@ -216,7 +216,7 @@
                 "StringLike": {
                   "token.actions.githubusercontent.com:sub": [
                     "repo:laazyj/ukeoono.com:pull_request",
-                    "repo:laazyj@762145/ukeoono.com@1276126636:pull_request",
+                    "repo:*@762145/*@1276126636:pull_request",
                   ],
                 },
               },

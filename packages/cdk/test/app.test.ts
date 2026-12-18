@@ -409,7 +409,9 @@ describe("app synthesis", () => {
             StringLike: {
               [`${GITHUB}:sub`]: [
                 `repo:laazyj/ukeoono.com:${suffix}`,
-                `repo:laazyj@762145/ukeoono.com@1276126636:${suffix}`,
+                // The immutable form: the ID pins above decide the repo, so a
+                // rename can't lock CI out.
+                `repo:*@762145/*@1276126636:${suffix}`,
               ],
             },
           },
