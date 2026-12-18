@@ -37,13 +37,11 @@ export function buildApp({ account, siteContentPath, alertEmail, certArn }: Sett
   // Fail synth on a tag AWS would reject at deploy. The app sets none today.
   tagPolicy(app);
 
-  // Every role carries its region's `cdk bootstrap --example-permissions-boundary`
+  // Every role carries the account's `cdk bootstrap --example-permissions-boundary`
   // policy: CDK's execution role can't create one without it, so a deploy can't
   // mint an unbounded admin role (#186). A policy, because a stack's
   // `permissionsBoundary` misses CDK's cross-region reference roles.
-  permissionsBoundaryPolicy(app, {
-    name: "cdk-${Qualifier}-permissions-boundary-${AWS::AccountId}-${AWS::Region}",
-  });
+  permissionsBoundaryPolicy(app, { name: "cdk-${Qualifier}-permissions-boundary" });
 
   // Every alarm notifies usEast1Alerts. The alarms all live in us-east-1, where
   // CloudFront and Route 53 health-check metrics emit. An alarm can only notify

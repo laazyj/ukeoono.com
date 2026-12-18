@@ -197,7 +197,7 @@
               {
                 "Ref": "AWS::Partition",
               },
-              ":iam::111111111111:policy/cdk-hnb659fds-permissions-boundary-111111111111-eu-west-2",
+              ":iam::111111111111:policy/cdk-hnb659fds-permissions-boundary",
             ],
           ],
         },
@@ -253,7 +253,7 @@
               {
                 "Ref": "AWS::Partition",
               },
-              ":iam::111111111111:policy/cdk-hnb659fds-permissions-boundary-111111111111-eu-west-2",
+              ":iam::111111111111:policy/cdk-hnb659fds-permissions-boundary",
             ],
           ],
         },

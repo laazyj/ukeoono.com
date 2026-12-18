@@ -142,8 +142,15 @@ is `Confirmed`.
 
 ### First-time setup
 
-1. **Bootstrap** both regions once: `npx cdk bootstrap aws://<account>/eu-west-2`
-   and `.../us-east-1`.
+1. **Bootstrap** both regions:
+   `npx cdk bootstrap aws://<account>/eu-west-2 aws://<account>/us-east-1 --example-permissions-boundary`.
+   The flag puts the account-wide policy `cdk-hnb659fds-permissions-boundary` on
+   CDK's execution role, and every role the app creates must carry it (#186).
+   Always pass it: re-bootstrapping without it removes the boundary. The CLI
+   fails with `NoSuchEntityException` if that policy doesn't exist yet, so
+   create it first with `aws iam create-policy` and the document the CLI would
+   use (`getExamplePermissionsBoundary` in `aws-cdk`; see #197). It can't be
+   edited or deleted afterwards.
 2. **Certificate** — do [DNS & certificate step 1](#1-request--validate-the-certificate-one-time)
    and note the ARN.
 3. **GitHub OIDC provider.** AWS allows one per issuer per account. If
