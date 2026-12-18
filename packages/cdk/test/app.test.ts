@@ -539,6 +539,8 @@ describe("app synthesis", () => {
         ...regions.map((region) => `aws://${account}/${region}`),
         "--custom-permissions-boundary",
         "cdk-hnb659fds-permissions-boundary",
+        "--app",
+        "",
       ]);
     });
 

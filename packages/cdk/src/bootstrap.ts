@@ -68,6 +68,10 @@ export function bootstrapArgs(account: string): string[] {
     // The policy exists by now (see above).
     "--custom-permissions-boundary",
     CONFIG.permissionsBoundary,
+    // No app: aws-cdk 2.1149 synthesizes it even with explicit environments,
+    // and ours needs its deploy settings (CERT_ARN and friends) to synthesize.
+    "--app",
+    "",
   ];
 }
 
