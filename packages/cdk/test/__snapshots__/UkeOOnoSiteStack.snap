@@ -245,6 +245,18 @@
             "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole",
           },
         ],
+        "PermissionsBoundary": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:",
+              {
+                "Ref": "AWS::Partition",
+              },
+              ":iam::111111111111:policy/cdk-hnb659fds-permissions-boundary-111111111111-eu-west-2",
+            ],
+          ],
+        },
         "Policies": [
           {
             "PolicyDocument": {

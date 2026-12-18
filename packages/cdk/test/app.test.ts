@@ -251,7 +251,7 @@ describe("app synthesis", () => {
     });
   });
 
-  // See createStacks: a deploy can't create a role without it (#186).
+  // See buildApp: a deploy can't create a role without it (#186).
   it("caps every role in every stack with its region's bootstrap permissions boundary", () => {
     const roles = everywhere("AWS::IAM::Role");
     expect(roles.length).toBeGreaterThan(0);
