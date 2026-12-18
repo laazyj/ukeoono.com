@@ -54,33 +54,21 @@ export function createCiSystem(options: CiOptions) {
     regions,
   } = options;
 
-  // Gap (@composurecdk/iam 0.18.1, laazyj/composureCDK#1053): `Subject.*` builds
-  // only the legacy `repo:<owner>/<repo>:…` form. A repo created, renamed or
-  // transferred after 15 July 2026, or opted in, emits the immutable
-  // `<owner>@<ownerId>/<repo>@<repoId>` form instead. Once `principal()` takes
-  // `ownerId` and `repoId`, pass them there, drop the `repository_*` conditions
-  // and `immutable(subject)` from `trusting`, and delete this helper.
-  const immutable =
-    (subject: githubActions.SubjectFactory): githubActions.SubjectFactory =>
-    () =>
-      subject(`${owner}@${ownerId}/${repo}@${repoId}`);
-
   // Each role trusts one subject claim, scoped to this exact repo. Other repos
   // mint tokens under their own namespace, and GitHub withholds `id-token: write`
-  // from fork pull requests, so they cannot mint a token at all. The repo and
-  // owner IDs are pinned too, since a freed name can be claimed (#185). That
-  // makes trusting both `sub` forms safe, so opting in to the immutable form
-  // can't lock CI out.
-  const trusting = (subject: githubActions.SubjectFactory, claims: Record<string, string> = {}) =>
+  // from fork pull requests, so they cannot mint a token at all. Given the IDs,
+  // `principal()` pins them too, since a freed name can be claimed (#185), and
+  // trusts both `sub` forms, so opting in to the immutable form can't lock CI out.
+  const trusting = (subject: githubActions.SubjectFactory, claims?: Record<string, string>) =>
     ref("provider", (r: OidcProviderNativeBuilderResult) =>
       githubActions.principal({
         owner,
         repo,
+        ownerId,
+        repoId,
         provider: r.provider,
-        subjects: [subject, immutable(subject)],
-        conditions: {
-          StringEquals: { repository_id: repoId, repository_owner_id: ownerId, ...claims },
-        },
+        subjects: [subject],
+        conditions: claims && { StringEquals: claims },
       }),
     );
 

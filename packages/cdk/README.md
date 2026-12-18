@@ -211,8 +211,9 @@ Configure GitHub (Settings → Secrets and variables → Actions):
 There are two roles, one per trust level. Each trusts one subject claim from
 this repo, matched by the repo's and owner's IDs as well as by name. Each accepts
 both `sub` forms, legacy (`repo:laazyj/ukeoono.com:…`) and immutable
-(`repo:laazyj@762145/ukeoono.com@1276126636:…`), so opting in to immutable
-subjects can't lock CI out.
+(`repo:*@762145/*@1276126636:…`), so opting in to immutable subjects can't lock
+CI out. The immutable entry leaves the names to `*`: the ID pins decide the
+repo, so a rename needs no redeploy.
 
 - `GitHubActionsDeployRole` trusts the `environment:production` subject, and
   only from `deploy.yml` run on `main` (the token's `job_workflow_ref` and
