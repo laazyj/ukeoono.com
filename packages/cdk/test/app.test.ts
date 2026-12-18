@@ -7,6 +7,7 @@ import { resolve } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { buildApp } from "../src/app.js";
+import { bootstrapArgs } from "../src/bootstrap.js";
 import { CACHE_CONTROL } from "../src/cache-control-function.js";
 import type { Settings } from "../src/config.js";
 
@@ -33,6 +34,15 @@ const STACK_NAMES = [
 type StackName = (typeof STACK_NAMES)[number];
 
 const stackNamed = (app: App, name: StackName) => Stack.of(app.node.findChild(name));
+
+// An IAM ARN in this account, as CDK renders it.
+const iamArn = (resource: string) => ({
+  "Fn::Join": ["", ["arn:", { Ref: "AWS::Partition" }, `:iam::${SETTINGS.account}:${resource}`]],
+});
+
+// A bootstrap role's ARN, e.g. `role/cdk-hnb659fds-lookup-role`, in `region`.
+const bootstrapArn = (resource: string, region: string) =>
+  iamArn(`${resource}-${SETTINGS.account}-${region}`);
 
 describe("app synthesis", () => {
   let app: App;
@@ -238,6 +248,17 @@ describe("app synthesis", () => {
     });
   });
 
+  // See buildApp: a deploy can't create a role without it (#186).
+  it("caps every role in every stack with the bootstrap permissions boundary", () => {
+    const roles = everywhere("AWS::IAM::Role");
+    expect(roles.length).toBeGreaterThan(0);
+    for (const { stack, id, Properties } of roles) {
+      expect(Properties.PermissionsBoundary, `${stack}/${id}`).toEqual(
+        iamArn("policy/cdk-hnb659fds-permissions-boundary"),
+      );
+    }
+  });
+
   describe("alarms", () => {
     const alarms = () => everywhere("AWS::CloudWatch::Alarm");
 
@@ -332,21 +353,11 @@ describe("app synthesis", () => {
     // what it may do, must fail here and be argued for in review, not just show
     // up as a snapshot diff.
     const GITHUB = "token.actions.githubusercontent.com";
-    const { account } = SETTINGS;
     const REGIONS = ["eu-west-2", "us-east-1"];
     // One exact ARN per bootstrap role and region.
     const bootstrapRoles = (kinds: string[]) =>
       REGIONS.flatMap((region) =>
-        kinds.map((kind) => ({
-          "Fn::Join": [
-            "",
-            [
-              "arn:",
-              { Ref: "AWS::Partition" },
-              `:iam::${account}:role/cdk-hnb659fds-${kind}-role-${account}-${region}`,
-            ],
-          ],
-        })),
+        kinds.map((kind) => bootstrapArn(`role/cdk-hnb659fds-${kind}-role`, region)),
       );
 
     let template: Template;
@@ -511,13 +522,32 @@ describe("app synthesis", () => {
       );
     });
 
+    // The cdk package's npm scripts, which deploy.yml and the README run.
+    const { scripts } = JSON.parse(
+      readFileSync(resolve(import.meta.dirname, "..", "package.json"), "utf8"),
+    ) as { scripts: Record<string, string> };
+
+    // A bootstrap without the boundary removes it from CDK's execution role,
+    // and with it the cap on every role a deploy creates (#186).
+    it("bootstraps every region the app deploys to, with the boundary its roles carry", () => {
+      expect(scripts.bootstrap).toBe("node dist/bootstrap.js");
+      const regions = [
+        ...new Set(app.node.children.filter(Stack.isStack).map((s) => s.region)),
+      ].sort();
+      const { account } = SETTINGS;
+      expect(bootstrapArgs(account)).toEqual([
+        ...regions.map((region) => `aws://${account}/${region}`),
+        "--custom-permissions-boundary",
+        "cdk-hnb659fds-permissions-boundary",
+        "--app",
+        "",
+      ]);
+    });
+
     // The pipeline's role must not redeploy its own trust policy, so the cdk
     // `deploy` script (what deploy.yml runs) names every stack except this one.
     it("leaves the CI stack out of the pipeline deploy", () => {
-      const pkg = JSON.parse(
-        readFileSync(resolve(import.meta.dirname, "..", "package.json"), "utf8"),
-      ) as { scripts: Record<string, string> };
-      const [cmd, verb, ...stacks] = pkg.scripts.deploy.split(/\s+/);
+      const [cmd, verb, ...stacks] = scripts.deploy.split(/\s+/);
       expect([cmd, verb]).toEqual(["cdk", "deploy"]);
       expect(stacks.sort()).toEqual(
         STACK_NAMES.filter((name) => name !== "UkeOOnoCiOidcStack").sort(),

@@ -142,8 +142,11 @@ is `Confirmed`.
 
 ### First-time setup
 
-1. **Bootstrap** both regions once: `npx cdk bootstrap aws://<account>/eu-west-2`
-   and `.../us-east-1`.
+1. **Bootstrap** both regions with `npm run cdk:bootstrap`, with your workstation
+   credentials (pick a profile with `AWS_PROFILE`). Use it for every
+   re-bootstrap too: it applies the permissions boundary every role the app
+   creates must carry (#186), and a bare `cdk bootstrap` would remove it. See
+   `src/bootstrap.ts`.
 2. **Certificate** — do [DNS & certificate step 1](#1-request--validate-the-certificate-one-time)
    and note the ARN.
 3. **GitHub OIDC provider.** AWS allows one per issuer per account. If

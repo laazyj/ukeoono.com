@@ -14,6 +14,7 @@
     "test:update": "nx run-many -t test:update",
     "build": "nx run-many -t build",
     "clean": "nx run-many -t clean",
+    "cdk:bootstrap": "nx run @uke-o-ono/cdk:bootstrap",
     "cdk:synth": "nx run @uke-o-ono/cdk:synth",
     "cdk:diff": "nx run @uke-o-ono/cdk:diff",
     "cdk:deploy": "nx run @uke-o-ono/cdk:deploy",

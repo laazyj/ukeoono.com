@@ -55,6 +55,18 @@
         },
         "Description": "GitHub Actions deploy role for laazyj/ukeoono.com.",
         "MaxSessionDuration": 3600,
+        "PermissionsBoundary": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:",
+              {
+                "Ref": "AWS::Partition",
+              },
+              ":iam::111111111111:policy/cdk-hnb659fds-permissions-boundary",
+            ],
+          ],
+        },
         "RoleName": "GitHubActionsDeployRole",
       },
       "Type": "AWS::IAM::Role",
@@ -232,6 +244,18 @@
         },
         "Description": "GitHub Actions read-only cdk diff role for laazyj/ukeoono.com pull requests.",
         "MaxSessionDuration": 3600,
+        "PermissionsBoundary": {
+          "Fn::Join": [
+            "",
+            [
+              "arn:",
+              {
+                "Ref": "AWS::Partition",
+              },
+              ":iam::111111111111:policy/cdk-hnb659fds-permissions-boundary",
+            ],
+          ],
+        },
         "RoleName": "GitHubActionsDiffRole",
       },
       "Type": "AWS::IAM::Role",

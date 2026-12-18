@@ -21,6 +21,11 @@ export const CONFIG = {
    * claimed to mint matching tokens (#185).
    */
   github: { owner: "laazyj", repo: "ukeoono.com", ownerId: "762145", repoId: "1276126636" },
+  /**
+   * The account-wide permissions boundary on CDK's execution role and on every
+   * role the app creates (#186). `npm run cdk:bootstrap` creates and applies it.
+   */
+  permissionsBoundary: "cdk-hnb659fds-permissions-boundary",
 } as const;
 
 /** Everything the app takes from outside its code: the environment and the site build. */
