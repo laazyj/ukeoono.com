@@ -12,6 +12,7 @@
     "test:update": "vitest run -u --passWithNoTests",
     "test:watch": "vitest",
     "cdk": "cdk",
+    "bootstrap": "node dist/bootstrap.js",
     "synth": "cdk synth",
     "deploy": "cdk deploy UkeOOnoUsEast1AlertsStack UkeOOnoSiteStack UkeOOnoCdnAlarmsStack",
     "deploy:stack": "cdk deploy",
@@ -54,6 +55,12 @@
         "dependsOn": [
           "build",
           "@uke-o-ono/site:build"
+        ],
+        "cache": false
+      },
+      "bootstrap": {
+        "dependsOn": [
+          "build"
         ],
         "cache": false
       },
