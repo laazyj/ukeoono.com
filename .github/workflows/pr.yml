@@ -60,7 +60,6 @@ jobs:
       pull-requests: write
     env:
       ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
-      CERT_ARN: ${{ vars.CERT_ARN }}
       GA_MEASUREMENT_ID: ${{ vars.GA_MEASUREMENT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,9 +79,14 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_DIFF_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
+          # The repo and its logs are public: mask the account ID in this job's
+          # later output (#189).
+          mask-aws-account-id: true
 
       - name: cdk synth
         env:
+          # Step env, not job env: job env shows in every step's log, before the mask.
+          CERT_ARN: ${{ vars.CERT_ARN }}
           CDK_DEFAULT_ACCOUNT: ${{ steps.aws.outputs.aws-account-id }}
           CDK_DEFAULT_REGION: ${{ env.AWS_REGION }}
           # Build the site's build-sha tag with the base commit's SHA, so the
