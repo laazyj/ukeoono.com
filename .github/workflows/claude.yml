@@ -38,6 +38,11 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
+          # Only the owner's, Claude's and the triggering person's comments (the `if` above
+          # checks them): others could carry a prompt injection. Issue and PR descriptions
+          # aren't filtered, so read an outsider's before tagging Claude.
+          include_comments_by_actor: "${{ github.repository_owner }},${{ github.actor }},claude[bot]"
+
           # This is an optional setting that allows Claude to read CI results on PRs
           additional_permissions: |
             actions: read
