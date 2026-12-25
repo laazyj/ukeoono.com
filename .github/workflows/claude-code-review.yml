@@ -12,12 +12,12 @@ on:
 
 jobs:
   claude-review:
-    # Only review PRs from owners, maintainers and regular contributors, opened and
-    # pushed by a person. The action fails on non-human actors, and Dependabot counts
-    # as CONTRIBUTOR once it has commits here (same guard as cdk-diff in pr.yml).
+    # Same guard as cdk-diff in pr.yml, which explains each condition: same-repo PRs,
+    # opened and pushed by a trusted person. The action also fails on non-human actors.
     if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.type == 'User' &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR","CONTRIBUTOR"]'), github.event.pull_request.author_association) &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) &&
       github.triggering_actor == github.event.pull_request.user.login
 
     runs-on: ubuntu-latest
