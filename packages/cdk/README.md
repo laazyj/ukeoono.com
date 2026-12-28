@@ -200,16 +200,19 @@ Connect (no long-lived keys):
 
 ### CI bootstrap (one-time)
 
-Configure GitHub (Settings → Secrets and variables → Actions):
+Configure GitHub (Settings → Secrets and variables → Actions, except where noted):
 
-- **Secrets:** `AWS_DEPLOY_ROLE_ARN` and `AWS_DIFF_ROLE_ARN` (the OIDC stack
-  outputs), `ALERT_EMAIL`.
+- **Environment `production`**, limited to `main`: created in
+  [First-time setup](#first-time-setup) step 4, before the CI stack. Holds
+  the `AWS_DEPLOY_ROLE_ARN` secret (Settings → Environments → `production`), an
+  OIDC stack output. Don't add it as a repository secret too: that would expose
+  it outside the `main`-only environment.
+- **Repository secrets:** `AWS_DIFF_ROLE_ARN` (the other OIDC stack output) and
+  `ALERT_EMAIL`. PR jobs, which run outside the environment, need both.
 - **Variables:** `CERT_ARN` (the issued cert ARN — not secret), and optionally
   `GA_MEASUREMENT_ID` (unset = no analytics tag / cookie banner).
-- **Branch protection on `main`:** require a PR and the `verify` + `cdk diff`
+- **Branch protection on `main`:** require a PR and the `verify` + `zizmor`
   checks.
-- **Environment `production`**, limited to `main`: created in
-  [First-time setup](#first-time-setup) step 4, before the CI stack.
 
 There are two roles, one per trust level. Each trusts one subject claim from
 this repo, matched by the repo's and owner's IDs as well as by name. Each accepts
@@ -262,7 +265,8 @@ workstation: `aws sso login`, and export `ALERT_EMAIL` and `CERT_ARN` as in
      step 3.
    - **No changes, and no recent trust change:** go to step 2.
 2. **Check the settings outside this repo.** Compare the stack's outputs with
-   the `AWS_DEPLOY_ROLE_ARN` and `AWS_DIFF_ROLE_ARN` secrets, and check the
+   the `AWS_DEPLOY_ROLE_ARN` and `AWS_DIFF_ROLE_ARN` secrets
+   ([CI bootstrap](#ci-bootstrap-one-time) says where each lives), and check the
    `production` environment ([First-time setup](#first-time-setup) step 4):
    ```sh
    aws cloudformation describe-stacks --region eu-west-2 --stack-name UkeOOnoCiOidcStack \
