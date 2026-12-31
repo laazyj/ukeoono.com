@@ -1,0 +1,65 @@
+---
+layout: layouts/base.njk
+---
+{#- A back-catalogue entry led by one tall photo, for a gig with a few videos
+    and a story: the photo beside a ticket per `act`, each holding that act's
+    `videos`, then the good cause the gig was for. A song without a `video`
+    yet says when it's due (`videosDue`) and doesn't link anywhere. -#}
+{% set photo = photos[0] %}
+<main>
+  <div class="story">
+    <section class="hero hero--compact story__head">
+      <a class="back" href="{{ '/back-catalogue/' | rel }}">The back catalogue</a>
+      <h1 class="hero-title">{{ title }}</h1>
+      <p class="hero-show entry-when">{{ dates }}, {{ venues }}</p>
+      <div class="hero-blurb">{{ content | safe }}</div>
+    </section>
+
+    <div class="story__photo">
+      <figure>
+        <img src="{{ (photoBase + photo.n + '.jpg') | rel }}" alt="{{ photo.alt }}" width="900" height="1600" fetchpriority="high" />
+        <figcaption>{{ photo.where }}</figcaption>
+      </figure>
+      <a class="story__event" href="{{ logo.url }}" rel="external"><img src="{{ logo.src | rel }}" alt="{{ logo.alt }}" width="{{ logo.width }}" height="{{ logo.height }}" /></a>
+    </div>
+
+    <div class="story__acts">
+      {% for act, clips in videos | groupby("act") %}
+      <section class="gig-card">
+        <h2 class="gig-card__date">{{ act }}</h2>
+        <ul class="clips">
+          {% for v in clips %}
+          <li class="clip{% if v.landscape %} clip--wide{% endif %}">
+            <div class="clip__still">
+              {% if v.video %}<img src="{{ (videoBase + v.video + '.jpg') | rel }}" alt="" loading="lazy" />{% else %}<p class="clip__due">Video up {{ videosDue }}</p>{% endif %}
+            </div>
+            <div>
+              <h3 class="clip__song">
+                {%- if v.video -%}
+                <a class="clip__link" href="https://www.youtube.com/{{ 'watch?v=' if v.landscape else 'shorts/' }}{{ v.video }}" rel="external">{{ v.song }}<span class="visually-hidden"> (watch on YouTube)</span></a>
+                {%- else %}{{ v.song }}{% endif -%}
+              </h3>
+              <p class="gig-card__blurb">{{ v.note }}</p>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+      {% endfor %}
+    </div>
+  </div>
+
+  <section class="sheet cause" aria-labelledby="cause-head">
+    <img class="cause__logo" src="{{ cause.logo.src | rel }}" alt="{{ cause.logo.alt }}" width="{{ cause.logo.width }}" height="{{ cause.logo.height }}" loading="lazy" />
+    <div>
+      <h2 class="cause__head" id="cause-head">What it was for</h2>
+      <p>{{ cause.text }}</p>
+      <a class="btn btn--red" href="{{ cause.url }}" rel="external">{{ cause.cta }}</a>
+    </div>
+    <dl class="cause__facts">
+      {% for f in cause.facts %}
+      <div><dt>{{ f.label }}</dt><dd>{{ f.figure }}</dd></div>
+      {% endfor %}
+    </dl>
+  </section>
+</main>
