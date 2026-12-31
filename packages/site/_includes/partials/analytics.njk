@@ -1,14 +1,5 @@
 {% if analytics.measurementId %}
 <script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag() { dataLayer.push(arguments); }
-  gtag("consent", "default", {
-    ad_storage: "denied",
-    ad_user_data: "denied",
-    ad_personalization: "denied",
-    analytics_storage: "denied",
-    wait_for_update: 500,
-  });
   // The visitor's choice lives in a cookie set by /consent (viewer-request-function.ts).
   // localStorage only holds one that hasn't reached the cookie yet, so it's newer
   // and wins.
@@ -20,11 +11,39 @@
   function unsavedConsent() {
     try { return localStorage.getItem(CONSENT_KEY); } catch (e) { return null; }
   }
-  if ((unsavedConsent() || consentCookie()) === "granted") {
-    gtag("consent", "update", { analytics_storage: "granted" });
+  // Google's tag loads only once the visitor accepts: with consent "denied" it
+  // would still send cookieless pings. Turning it off stops a tag that's already
+  // running and deletes its cookies.
+  var GA_ID = "{{ analytics.measurementId }}";
+  function gtag() { dataLayer.push(arguments); }
+  function loadTag() {
+    if (window.dataLayer) return;
+    window.dataLayer = [];
+    gtag("consent", "default", {
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+      analytics_storage: "granted",
+    });
+    gtag("js", new Date());
+    gtag("config", GA_ID, { anonymize_ip: true });
+    var tag = document.createElement("script");
+    tag.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
+    document.head.appendChild(tag);
   }
-  gtag("js", new Date());
-  gtag("config", "{{ analytics.measurementId }}", { anonymize_ip: true });
+  function deleteCookies() {
+    document.cookie.split("; ").forEach(function (c) {
+      if (c.indexOf("_ga") !== 0) return;
+      var expired = c.split("=")[0] + "=; Max-Age=0; Path=/";
+      document.cookie = expired;
+      document.cookie = expired + "; Domain=" + location.hostname;
+    });
+  }
+  function setAnalytics(on) {
+    window["ga-disable-" + GA_ID] = !on;
+    if (on) loadTag();
+    else deleteCookies();
+  }
+  setAnalytics((unsavedConsent() || consentCookie()) === "granted");
 </script>
-<script async src="https://www.googletagmanager.com/gtag/js?id={{ analytics.measurementId }}"></script>
 {% endif %}

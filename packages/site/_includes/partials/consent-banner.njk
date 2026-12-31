@@ -19,7 +19,7 @@
   </div>
 </aside>
 <script>
-  // Uses gtag and the consent readers from analytics.njk, which loads first.
+  // Uses setAnalytics and the consent readers from analytics.njk, which loads first.
   (function () {
     var banner = document.getElementById("ukeoono-consent");
     if (!banner) return;
@@ -38,9 +38,7 @@
     function set(value) {
       try { localStorage.setItem(CONSENT_KEY, value); } catch (e) {}
       save(value);
-      if (value === "granted") {
-        gtag("consent", "update", { analytics_storage: "granted" });
-      }
+      setAnalytics(value === "granted");
       hide();
     }
     banner.addEventListener("click", function (e) {

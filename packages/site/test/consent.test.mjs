@@ -46,17 +46,19 @@ async function visit({ cookie, local, online = true } = {}) {
       cookie: document.cookie,
       local: window.localStorage.getItem(KEY),
     }),
+    // Google's tag is on the page, and hasn't been switched off.
     analytics: () =>
-      window.dataLayer.some(
-        ([, type, v]) => type === "update" && v.analytics_storage === "granted",
-      ),
+      document.querySelectorAll("script[src*=googletagmanager]").length === 1 &&
+      !window["ga-disable-G-TEST"],
+    tags: () => document.querySelectorAll("script[src]").length,
+    setCookie: (cookie) => (document.cookie = cookie),
   };
 }
 
 test("a first visit shows the banner, with analytics off", async () => {
   const page = await visit();
   assert.deepEqual(page.state(), { banner: true, cookie: "", local: null });
-  assert.equal(page.analytics(), false);
+  assert.equal(page.tags(), 0);
   assert.equal(page.requests.length, 0);
 });
 
@@ -98,4 +100,18 @@ test("an unsaved refusal beats an older acceptance in the cookie", async () => {
   const page = await visit({ cookie: "granted", local: "denied", online: false });
   assert.equal(page.state().banner, false);
   assert.equal(page.analytics(), false);
+});
+
+test("changing to reject stops analytics and deletes its cookies", async () => {
+  const page = await visit({ cookie: "granted" });
+  page.setCookie("_ga=GA1.1.1.1; Domain=example.com; Path=/");
+  page.setCookie("_ga_TEST=GS2.1.1; Path=/");
+  await page.click("[data-consent-reopen]");
+  await page.click("[data-consent=reject]");
+  assert.equal(page.analytics(), false);
+  assert.equal(page.state().cookie, `${KEY}=denied`);
+
+  await page.click("[data-consent-reopen]");
+  await page.click("[data-consent=accept]");
+  assert.equal(page.analytics(), true);
 });

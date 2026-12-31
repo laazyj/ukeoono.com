@@ -14,7 +14,7 @@ don't sell anything.
 ## Analytics, only if you allow it
 
 uke-o-ono.com uses Google Analytics to see how many people find the gig list.
-It's off by default. Nothing is recorded until you choose **Accept** on the
+It's off by default. Nothing loads from Google until you choose **Accept** on the
 cookie banner. Choose **Reject** (or press Escape) and no analytics cookies are
 set and no analytics data is sent.
 
@@ -27,7 +27,8 @@ The legal basis is your consent, under UK GDPR and PECR.
 ## Changing your mind
 
 You can change your choice whenever you like, or clear this site's cookies in
-your browser.
+your browser. Switch to **Reject** and analytics stops there and then, and its
+cookies are deleted.
 
 {% if analytics.measurementId %}
 
