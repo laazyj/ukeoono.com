@@ -33,7 +33,7 @@ import { createTopicBuilder, type TopicBuilderResult } from "@composurecdk/sns";
 import { outputs } from "@composurecdk/cloudformation";
 
 import { buildCacheControlFunctionCode, CACHE_CONTROL } from "./cache-control-function.js";
-import { buildRedirectFunctionCode } from "./redirect-function.js";
+import { buildViewerRequestFunctionCode } from "./viewer-request-function.js";
 
 // 90 days: ample audit runway for a flyer site, well under the 731-day default.
 const LOG_BUCKET_LIFECYCLE_RULES = [{ expiration: Duration.days(90) }];
@@ -147,8 +147,8 @@ export function createSiteSystem(stacks: SiteStacks, options: SiteOptions) {
               eventType: FunctionEventType.VIEWER_REQUEST,
               functionName: `${siteStack.stackName}-redirect`,
               runtime: FunctionRuntime.JS_2_0,
-              code: FunctionCode.fromInline(buildRedirectFunctionCode(domain)),
-              comment: "www to apex 301 + pretty-URL rewrite",
+              code: FunctionCode.fromInline(buildViewerRequestFunctionCode(domain)),
+              comment: "www to apex 301 + pretty-URL rewrite + consent cookie",
             },
             {
               eventType: FunctionEventType.VIEWER_RESPONSE,

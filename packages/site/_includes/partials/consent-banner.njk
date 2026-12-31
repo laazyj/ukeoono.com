@@ -19,17 +19,36 @@
   </div>
 </aside>
 <script>
+  // Uses gtag and the consent functions from analytics.njk, which loads first.
   (function () {
-    var KEY = "ukeoono-consent-v1";
     var banner = document.getElementById("ukeoono-consent");
     if (!banner) return;
-    var stored = null;
-    try { stored = localStorage.getItem(KEY); } catch (e) {}
     function show() { banner.hidden = false; }
     function hide() { banner.hidden = true; }
+    // Move the unsaved choice into the cookie, one request at a time so a slow
+    // Accept can't land after a later Reject on the same page. It stays unsaved, and
+    // is retried on the next page, until the cookie is seen to hold it.
+    var queue = Promise.resolve();
+    function save() {
+      queue = queue.then(function () {
+        var entry = unsavedConsent;
+        if (!entry) return;
+        var value = consentChoice();
+        // Drop the old cookie first: if this fails and Safari then clears
+        // localStorage, we ask again rather than fall back to an older Accept.
+        document.cookie = CONSENT_KEY + "=; Max-Age=0; Path=/";
+        return fetch("/consent?v=" + value, {
+          headers: { "x-ukeoono-consent": "1" },
+          keepalive: true,
+        }).then(function () {
+          if (consentCookie() === value && unsavedConsent === entry) setUnsavedConsent(null);
+        });
+      }).catch(function () {});
+    }
     function set(value) {
-      try { localStorage.setItem(KEY, value); } catch (e) {}
-      if (value === "granted" && typeof gtag === "function") {
+      setUnsavedConsent(value + ":" + Date.now());
+      save();
+      if (value === "granted") {
         gtag("consent", "update", { analytics_storage: "granted" });
       }
       hide();
@@ -48,7 +67,8 @@
       e.preventDefault();
       show();
     });
-    if (stored !== "granted" && stored !== "denied") show();
+    save();
+    if (!consentChoice()) show();
   })();
 </script>
 {% endif %}

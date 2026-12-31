@@ -20,6 +20,7 @@ export default defineConfig(
             "packages/site/_data/*.js",
             "packages/cdk/scripts/*.mjs",
             "packages/site/scripts/*.mjs",
+            "packages/site/test/*.mjs",
           ],
         },
       },

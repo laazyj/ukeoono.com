@@ -1,23 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { buildCacheControlFunctionCode, CACHE_CONTROL } from "../src/cache-control-function.js";
+import { loadHandler, type Values } from "./_cloudfront.js";
 
-interface Header {
-  value: string;
-}
 interface CfResponse {
   statusCode: number;
-  headers: Partial<Record<string, Header>>;
+  headers: Values;
 }
 type Handler = (event: {
-  request: { uri: string; querystring: Record<string, Header> };
+  request: { uri: string; querystring: Values };
   response: CfResponse;
 }) => CfResponse;
 
-// Evaluate the exact source that ships to CloudFront and pull out its handler.
-// eslint-disable-next-line @typescript-eslint/no-implied-eval
-const load = new Function(`${buildCacheControlFunctionCode()}\nreturn handler;`) as () => Handler;
-const handler = load();
+const handler = loadHandler(buildCacheControlFunctionCode()) as Handler;
 
 interface Options {
   v?: string;

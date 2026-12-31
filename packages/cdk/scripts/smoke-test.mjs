@@ -8,6 +8,7 @@
 //   4. Unknown path returns 404 + custom 404 page body, revalidated on each visit
 //   5. www -> apex 301 canonicalisation
 //   6. Cache-Control: pages revalidate, the versioned stylesheet is immutable
+//   7. /consent sets the consent cookie, and only for the site's own requests
 //
 // Env:
 //   BASE_URL          default https://uke-o-ono.com
@@ -213,6 +214,23 @@ await step("cache-control: page revalidates, versioned CSS and its url()s immuta
       expect(asset.status === 200, `stylesheet url(${ref}) → ${asset.status}`);
       expectCacheControl(asset, IMMUTABLE, `url(${ref})`);
     });
+  });
+});
+
+// -------- 7. Consent cookie (set by the viewer-request CloudFront Function) --------
+await step("consent: cookie set for our own requests, refused without the header", async () => {
+  await withRetry("consent", async () => {
+    const url = `${BASE_URL}/consent?v=denied`;
+    const res = await request(url, { headers: { "x-ukeoono-consent": "1" } });
+    expect(res.status === 204, `expected 204, got ${res.status}`);
+    const cookie = res.headers.get("set-cookie") ?? "";
+    expect(
+      cookie.startsWith("ukeoono-consent-v1=denied;") && cookie.includes("Max-Age=15552000"),
+      `unexpected Set-Cookie "${cookie}"`,
+    );
+    expectCacheControl(res, "no-store", "consent");
+    const forged = await request(url);
+    expect(forged.status === 400, `without the header: expected 400, got ${forged.status}`);
   });
 });
 
