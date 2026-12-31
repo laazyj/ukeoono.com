@@ -80,6 +80,8 @@ describe("/consent", () => {
     const partials = resolve(import.meta.dirname, "../../site/_includes/partials");
     const read = (name: string) => readFileSync(resolve(partials, name), "utf8");
     expect(read("analytics.njk")).toContain(`"${CONSENT.cookie}"`);
+    const maxAge = /Max-Age=(\d+)/.exec(CONSENT.attributes)?.[1] ?? "missing";
+    expect(read("analytics.njk")).toContain(`CONSENT_MAX_AGE_MS = ${maxAge} * 1000`);
     expect(read("consent-banner.njk")).toContain(`"${CONSENT.path}?v="`);
     expect(read("consent-banner.njk")).toContain(`"${CONSENT.header}"`);
   });

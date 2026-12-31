@@ -20,7 +20,8 @@ set and no analytics data is sent.
 
 If you do accept, Google Analytics sets cookies and collects standard usage
 data: the pages you visit, rough (city-level) location, and basic device and
-browser information, with your IP address anonymised.
+browser information, with your IP address anonymised. Its cookies (their names
+start with `_ga`) can last up to two years.
 
 The legal basis is your consent, under UK GDPR and PECR.
 
@@ -39,7 +40,8 @@ cookies are deleted.
 
 - Your choice, yes or no, is remembered for six months in a cookie called
   `ukeoono-consent-v1`. It holds your answer and nothing else, so it can't track
-  you. After that, we ask again.
+  you. After that, we ask again. If the cookie can't be saved, your browser's
+  local storage keeps your answer instead, until it can or the six months are up.
 - The site is served through Amazon CloudFront and S3, which keep standard
   access logs (including IP addresses) for security and reliability.
 - There is no advertising, no profiling, and no third-party tracking beyond the
