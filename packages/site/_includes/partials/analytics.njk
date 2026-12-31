@@ -9,11 +9,20 @@
     analytics_storage: "denied",
     wait_for_update: 500,
   });
-  try {
-    if (localStorage.getItem("ukeoono-consent-v1") === "granted") {
-      gtag("consent", "update", { analytics_storage: "granted" });
-    }
-  } catch (e) {}
+  // The visitor's choice lives in a cookie set by /consent (viewer-request-function.ts).
+  // localStorage only holds one that hasn't reached the cookie yet, so it's newer
+  // and wins.
+  var CONSENT_KEY = "ukeoono-consent-v1";
+  function consentCookie() {
+    var m = document.cookie.match("(?:^|; )" + CONSENT_KEY + "=(granted|denied)(?:;|$)");
+    return m && m[1];
+  }
+  function unsavedConsent() {
+    try { return localStorage.getItem(CONSENT_KEY); } catch (e) { return null; }
+  }
+  if ((unsavedConsent() || consentCookie()) === "granted") {
+    gtag("consent", "update", { analytics_storage: "granted" });
+  }
   gtag("js", new Date());
   gtag("config", "{{ analytics.measurementId }}", { anonymize_ip: true });
 </script>

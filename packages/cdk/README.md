@@ -16,16 +16,16 @@ composed system in [`src/app.ts`](./src/app.ts) holds two subsystems, the site
 
 ## File map
 
-| File                                                     | Role                                                                                                                                                        |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`src/config.ts`](./src/config.ts)                       | Configuration: `CONFIG` (domain, regions, GitHub repo) and `readSettings`, the one place that reads the environment and checks the account.                 |
-| [`src/app.ts`](./src/app.ts)                             | Entry point. Builds the `App`, installs the app-wide policies, and composes the site and CI systems.                                                        |
-| [`src/stacks.ts`](./src/stacks.ts)                       | The four stacks: an environment and a description each, no resources.                                                                                       |
-| [`src/site-system.ts`](./src/site-system.ts)             | The site system: the `compose(...)` call that wires the bucket, CDN, health check, alarms and alert topic.                                                  |
-| [`src/ci-system.ts`](./src/ci-system.ts)                 | The CI system: the account's GitHub OIDC provider and the deploy and diff roles `.github/workflows/` assume.                                                |
-| [`src/redirect-function.ts`](./src/redirect-function.ts) | The CloudFront viewer-request function source: `www`→apex 301 + pretty-URL → `index.html` rewrite. Only the string between the backticks ships to the edge. |
-| [`scripts/`](./scripts/)                                 | Post-deploy operational scripts: the live-site smoke test.                                                                                                  |
-| [`test/`](./test/)                                       | Vitest snapshot tests + functional assertions. Snapshots are committed and reviewed in PRs.                                                                 |
+| File                                                                 | Role                                                                                                                                                                   |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`src/config.ts`](./src/config.ts)                                   | Configuration: `CONFIG` (domain, regions, GitHub repo) and `readSettings`, the one place that reads the environment and checks the account.                            |
+| [`src/app.ts`](./src/app.ts)                                         | Entry point. Builds the `App`, installs the app-wide policies, and composes the site and CI systems.                                                                   |
+| [`src/stacks.ts`](./src/stacks.ts)                                   | The four stacks: an environment and a description each, no resources.                                                                                                  |
+| [`src/site-system.ts`](./src/site-system.ts)                         | The site system: the `compose(...)` call that wires the bucket, CDN, health check, alarms and alert topic.                                                             |
+| [`src/ci-system.ts`](./src/ci-system.ts)                             | The CI system: the account's GitHub OIDC provider and the deploy and diff roles `.github/workflows/` assume.                                                           |
+| [`src/viewer-request-function.ts`](./src/viewer-request-function.ts) | The CloudFront viewer-request function source: `www`→apex 301 + pretty-URL → `index.html` rewrite + `/consent` cookie. Only the string in backticks ships to the edge. |
+| [`scripts/`](./scripts/)                                             | Post-deploy operational scripts: the live-site smoke test.                                                                                                             |
+| [`test/`](./test/)                                                   | Vitest snapshot tests + functional assertions. Snapshots are committed and reviewed in PRs.                                                                            |
 
 ## Stack architecture
 
@@ -47,7 +47,7 @@ Three application stacks plus a standalone CI stack:
 
 - **`UkeOOnoSiteStack`** (`eu-west-2`) — S3 bucket, CloudFront distribution
   (TLS via the imported us-east-1 ACM cert), CloudFront Function (`www`→apex
-  301 + pretty-URL rewrite), bucket deployment of the Eleventy output, a
+  301 + pretty-URL rewrite + `/consent` cookie), bucket deployment of the Eleventy output, a
   Route 53 health check on the public apex. The cert is referenced with
   `Certificate.fromCertificateArn(...)` — a plain ARN reference, so no resource
   and no cross-region plumbing.

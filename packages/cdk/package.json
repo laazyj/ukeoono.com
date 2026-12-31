@@ -25,6 +25,12 @@
       "@uke-o-ono/site"
     ],
     "targets": {
+      "test": {
+        "inputs": [
+          "default",
+          "^default"
+        ]
+      },
       "synth": {
         "dependsOn": [
           "build",

@@ -19,17 +19,26 @@
   </div>
 </aside>
 <script>
+  // Uses gtag and the consent readers from analytics.njk, which loads first.
   (function () {
-    var KEY = "ukeoono-consent-v1";
     var banner = document.getElementById("ukeoono-consent");
     if (!banner) return;
-    var stored = null;
-    try { stored = localStorage.getItem(KEY); } catch (e) {}
     function show() { banner.hidden = false; }
     function hide() { banner.hidden = true; }
+    // Swap the cookie in for the localStorage copy, which stays (and is retried
+    // on the next page) unless the cookie is seen to hold the same choice.
+    function save(value) {
+      fetch("/consent?v=" + value, {
+        headers: { "x-ukeoono-consent": "1" },
+        keepalive: true,
+      }).then(function () {
+        if (consentCookie() === unsavedConsent()) localStorage.removeItem(CONSENT_KEY);
+      }).catch(function () {});
+    }
     function set(value) {
-      try { localStorage.setItem(KEY, value); } catch (e) {}
-      if (value === "granted" && typeof gtag === "function") {
+      try { localStorage.setItem(CONSENT_KEY, value); } catch (e) {}
+      save(value);
+      if (value === "granted") {
         gtag("consent", "update", { analytics_storage: "granted" });
       }
       hide();
@@ -48,7 +57,9 @@
       e.preventDefault();
       show();
     });
-    if (stored !== "granted" && stored !== "denied") show();
+    var unsaved = unsavedConsent();
+    if (unsaved) save(unsaved);
+    else if (!consentCookie()) show();
   })();
 </script>
 {% endif %}

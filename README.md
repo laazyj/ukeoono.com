@@ -106,6 +106,10 @@ Each deploy also invalidates CloudFront's own cache (`/*`).
 - **Domain** is centralised in `packages/cdk/src/config.ts` (`CONFIG.domain`).
 - **Google Analytics** is opt-in: set `GA_MEASUREMENT_ID` at build time to emit
   the GA4 tag and the cookie-consent banner. Unset = no analytics, no banner.
+  The visitor's choice is kept for six months in a cookie set by `/consent`,
+  which the CloudFront viewer-request function answers
+  (`packages/cdk/src/viewer-request-function.ts` says why). Locally there's no
+  `/consent`, so the choice stays in `localStorage`.
 
 ## Pre-commit secret scan
 

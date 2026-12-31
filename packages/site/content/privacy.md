@@ -36,8 +36,9 @@ your browser.
 
 ## The technical bits
 
-- Your choice is remembered in your browser under `ukeoono-consent-v1`. That's a
-  local preference, not a tracker.
+- Your choice, yes or no, is remembered for six months in a cookie called
+  `ukeoono-consent-v1`. It holds your answer and nothing else, so it can't track
+  you. After that, we ask again.
 - The site is served through Amazon CloudFront and S3, which keep standard
   access logs (including IP addresses) for security and reliability.
 - There is no advertising, no profiling, and no third-party tracking beyond the

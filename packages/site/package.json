@@ -7,6 +7,7 @@
   "scripts": {
     "clean": "rm -rf dist",
     "build": "eleventy",
+    "test": "node --test",
     "start": "eleventy --serve --quiet",
     "thumbs": "node scripts/fetch-video-thumbs.mjs"
   },
@@ -34,6 +35,8 @@
   },
   "devDependencies": {
     "@11ty/eleventy": "^3.1.8",
-    "gray-matter": "^4.0.3"
+    "gray-matter": "^4.0.3",
+    "jsdom": "^31.3.0",
+    "nunjucks": "npm:@11ty/nunjucks@^3.3.0"
   }
 }

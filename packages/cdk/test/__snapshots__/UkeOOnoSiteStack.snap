@@ -787,6 +787,18 @@
         "AutoPublish": true,
         "FunctionCode": "var WWW_HOST = "www.uke-o-ono.com";
 var APEX_ORIGIN = "https://uke-o-ono.com";
+var CONSENT = {"path":"/consent","header":"x-ukeoono-consent","cookie":"ukeoono-consent-v1","attributes":"Max-Age=15552000; Path=/; Secure; SameSite=Lax"};
+
+function saveConsent(req) {
+  var value = req.querystring.v && req.querystring.v.value;
+  var res = { statusCode: 400, headers: { "cache-control": { value: "no-store" } } };
+  if (req.headers[CONSENT.header] && (value === "granted" || value === "denied")) {
+    res.statusCode = 204;
+    res.cookies = {};
+    res.cookies[CONSENT.cookie] = { value: value, attributes: CONSENT.attributes };
+  }
+  return res;
+}
 
 function handler(event) {
   var req = event.request;
@@ -802,6 +814,8 @@ function handler(event) {
       }
     };
   }
+
+  if (uri === CONSENT.path) return saveConsent(req);
 
   var lastSlash = uri.lastIndexOf("/");
   var lastDot = uri.lastIndexOf(".");
@@ -819,7 +833,7 @@ function handler(event) {
   return req;
 }",
         "FunctionConfig": {
-          "Comment": "www to apex 301 + pretty-URL rewrite",
+          "Comment": "www to apex 301 + pretty-URL rewrite + consent cookie",
           "Runtime": "cloudfront-js-2.0",
         },
         "Name": "UkeOOnoSiteStack-redirect",
