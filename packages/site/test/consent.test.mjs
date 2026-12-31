@@ -51,17 +51,21 @@ async function visit({ cookie, local, online = true, firstResponse } = {}) {
       cookie: document.cookie,
       local: window.localStorage.getItem(KEY),
     }),
+    // Google's tag is on the page, and hasn't been switched off.
     analytics: () =>
-      window.dataLayer.some(
-        ([, type, v]) => type === "update" && v.analytics_storage === "granted",
-      ),
+      document.querySelectorAll("script[src*=googletagmanager]").length === 1 &&
+      !window["ga-disable-G-TEST"],
+    tags: () => document.querySelectorAll("script[src]").length,
+    setCookie: (cookie) => (document.cookie = cookie),
+    goBackTo: () =>
+      window.dispatchEvent(new window.PageTransitionEvent("pageshow", { persisted: true })),
   };
 }
 
 test("a first visit shows the banner, with analytics off", async () => {
   const page = await visit();
   assert.deepEqual(page.state(), { banner: true, cookie: "", local: null });
-  assert.equal(page.analytics(), false);
+  assert.equal(page.tags(), 0);
   assert.equal(page.requests.length, 0);
 });
 
@@ -116,6 +120,20 @@ test("an unsaved refusal beats an older acceptance in the cookie", async () => {
   assert.equal(page.analytics(), false);
 });
 
+test("changing to reject stops analytics and deletes its cookies", async () => {
+  const page = await visit({ cookie: "granted" });
+  page.setCookie("_ga=GA1.1.1.1; Domain=example.com; Path=/");
+  page.setCookie("_ga_TEST=GS2.1.1; Path=/");
+  await page.click("[data-consent-reopen]");
+  await page.click("[data-consent=reject]");
+  assert.equal(page.analytics(), false);
+  assert.equal(page.state().cookie, `${KEY}=denied`);
+
+  await page.click("[data-consent-reopen]");
+  await page.click("[data-consent=accept]");
+  assert.equal(page.analytics(), true);
+});
+
 test("a slow Accept can't overwrite a later Reject", async () => {
   const { promise, resolve: respond } = Promise.withResolvers();
   const page = await visit({ firstResponse: promise });
@@ -140,4 +158,20 @@ test("an unrecognised stored value is dropped, and the banner asks", async () =>
   const page = await visit({ local: "maybe" });
   assert.deepEqual(page.state(), { banner: true, cookie: "", local: null });
   assert.equal(page.requests.length, 0);
+});
+
+test("going back to a page from before a Reject stops its analytics", async () => {
+  const page = await visit({ cookie: "granted" });
+  assert.equal(page.analytics(), true);
+  page.setCookie(`${KEY}=denied`); // Rejected on the page after this one.
+  page.goBackTo();
+  assert.equal(page.analytics(), false);
+});
+
+test("going back to a page from before an Accept hides its banner", async () => {
+  const page = await visit();
+  page.setCookie(`${KEY}=granted`); // Accepted on the page after this one.
+  page.goBackTo();
+  assert.equal(page.state().banner, false);
+  assert.equal(page.analytics(), true);
 });

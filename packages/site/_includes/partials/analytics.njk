@@ -1,14 +1,5 @@
 {% if analytics.measurementId %}
 <script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag() { dataLayer.push(arguments); }
-  gtag("consent", "default", {
-    ad_storage: "denied",
-    ad_user_data: "denied",
-    ad_personalization: "denied",
-    analytics_storage: "denied",
-    wait_for_update: 500,
-  });
   // The visitor's choice lives in a cookie set by /consent (viewer-request-function.ts).
   var CONSENT_KEY = "ukeoono-consent-v1";
   var CONSENT_MAX_AGE_MS = 15552000 * 1000; // The cookie's Max-Age.
@@ -26,7 +17,7 @@
       else localStorage.removeItem(CONSENT_KEY);
     } catch (e) {}
   }
-  (function () {
+  function readUnsavedConsent() {
     var entry = null;
     try { entry = localStorage.getItem(CONSENT_KEY); } catch (e) {}
     // Choices from before the cookie existed have no time: count them from now.
@@ -34,15 +25,50 @@
     var chosenAt = m && Number(m[2] || Date.now());
     var valid = m && Date.now() - chosenAt <= CONSENT_MAX_AGE_MS;
     setUnsavedConsent(valid ? m[1] + ":" + chosenAt : null);
-  })();
+  }
   function consentChoice() {
     return unsavedConsent ? unsavedConsent.split(":")[0] : consentCookie();
   }
-  if (consentChoice() === "granted") {
-    gtag("consent", "update", { analytics_storage: "granted" });
+  // Google's tag loads only once the visitor accepts: with consent "denied" it
+  // would still send cookieless pings. Turning it off stops a tag that's already
+  // running and deletes its cookies.
+  var GA_ID = "{{ analytics.measurementId }}";
+  function gtag() { dataLayer.push(arguments); }
+  function loadTag() {
+    if (window.dataLayer) return;
+    window.dataLayer = [];
+    gtag("consent", "default", {
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+      analytics_storage: "granted",
+    });
+    gtag("js", new Date());
+    gtag("config", GA_ID, { anonymize_ip: true });
+    var tag = document.createElement("script");
+    tag.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
+    document.head.appendChild(tag);
   }
-  gtag("js", new Date());
-  gtag("config", "{{ analytics.measurementId }}", { anonymize_ip: true });
+  function deleteCookies() {
+    document.cookie.split("; ").forEach(function (c) {
+      if (c.indexOf("_ga") !== 0) return;
+      var expired = c.split("=")[0] + "=; Max-Age=0; Path=/";
+      document.cookie = expired;
+      document.cookie = expired + "; Domain=" + location.hostname;
+    });
+  }
+  function setAnalytics(on) {
+    window["ga-disable-" + GA_ID] = !on;
+    if (on) loadTag();
+    else deleteCookies();
+  }
+  function applyConsent() {
+    readUnsavedConsent();
+    setAnalytics(consentChoice() === "granted");
+  }
+  applyConsent();
+  // The back button can restore a page without rerunning its scripts, and the
+  // choice may have changed since.
+  window.addEventListener("pageshow", function (e) { if (e.persisted) applyConsent(); });
 </script>
-<script async src="https://www.googletagmanager.com/gtag/js?id={{ analytics.measurementId }}"></script>
 {% endif %}

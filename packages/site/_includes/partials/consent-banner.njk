@@ -19,7 +19,7 @@
   </div>
 </aside>
 <script>
-  // Uses gtag and the consent functions from analytics.njk, which loads first.
+  // Uses setAnalytics and the consent functions from analytics.njk, which loads first.
   (function () {
     var banner = document.getElementById("ukeoono-consent");
     if (!banner) return;
@@ -48,9 +48,7 @@
     function set(value) {
       setUnsavedConsent(value + ":" + Date.now());
       save();
-      if (value === "granted") {
-        gtag("consent", "update", { analytics_storage: "granted" });
-      }
+      setAnalytics(value === "granted");
       hide();
     }
     banner.addEventListener("click", function (e) {
@@ -67,8 +65,13 @@
       e.preventDefault();
       show();
     });
-    save();
-    if (!consentChoice()) show();
+    function sync() {
+      save();
+      banner.hidden = !!consentChoice();
+    }
+    sync();
+    // As in analytics.njk, whose listener runs first and rereads the choice.
+    window.addEventListener("pageshow", function (e) { if (e.persisted) sync(); });
   })();
 </script>
 {% endif %}
