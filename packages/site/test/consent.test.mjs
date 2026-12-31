@@ -104,6 +104,15 @@ test("a choice that can't be saved is kept in localStorage", async () => {
   assert.match(local, /^granted:\d+$/);
 });
 
+test("a refusal that can't be saved still removes an older acceptance", async () => {
+  const page = await visit({ cookie: "granted", online: false });
+  await page.click("[data-consent-reopen]");
+  await page.click("[data-consent=reject]");
+  const { local, cookie } = page.state();
+  assert.match(local, /^denied:/);
+  assert.equal(cookie, "");
+});
+
 test("an unsaved refusal beats an older acceptance in the cookie", async () => {
   const page = await visit({ cookie: "granted", local: "denied", online: false });
   assert.equal(page.state().banner, false);
