@@ -599,22 +599,28 @@ footer.site {
 
 .song__thumb {
   grid-area: thumb;
-  position: relative;
   width: 6.4rem;
   border: 2px solid var(--ink);
   background: var(--ink);
 }
 
-.song__thumb img {
-  filter: grayscale(1) brightness(0.85);
+/* A video thumbnail: greyscale until hovered, under a play mark. */
+.play-mark {
+  display: block;
+  position: relative;
 }
 
-.song--video:hover .song__thumb img {
+.play-mark img {
+  filter: grayscale(1) brightness(var(--thumb-brightness, 0.85));
+}
+
+.song--video:hover .play-mark img,
+.film__frame a:hover .play-mark img {
   filter: grayscale(0.2);
 }
 
 /* Play mark: a cream triangle over the thumbnail. */
-.song__thumb::after {
+.play-mark::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -689,12 +695,48 @@ footer.site {
 
 .film__frame a {
   display: block;
+}
+
+/* Photos open in the lightbox. */
+.film a[data-caption] {
   cursor: zoom-in;
 }
 
-/* Thumbnails are exported as square crops. */
+/* Photo thumbnails are exported as square crops. */
 .film__frame img {
-  aspect-ratio: 1;
+  aspect-ratio: var(--frame, 1);
+}
+
+/* Upright frames for YouTube Shorts, the song printed under each. They stretch
+   to fill the strip, and their dim-pub footage is lifted, not dimmed. */
+.film--shorts {
+  --frame: 9 / 16;
+  --thumb-brightness: 1.4;
+
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+}
+
+.film--shorts a {
+  color: var(--cream);
+  text-decoration: none;
+}
+
+.film--shorts a:hover .song-name {
+  color: var(--film-edge);
+}
+
+.film--shorts .song-name {
+  display: block;
+  padding-top: 0.5rem;
+}
+
+.film--shorts .song-artist {
+  color: var(--cream-dim);
+}
+
+/* A lone frame sits on a short offcut of film, too narrow for a second. */
+.film:has(> :only-child) {
+  max-width: 18rem;
 }
 
 .film__number {

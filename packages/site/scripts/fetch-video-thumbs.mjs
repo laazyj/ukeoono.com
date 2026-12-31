@@ -23,12 +23,17 @@ for (const name of await readdir(content)) {
   const slug = name.slice(0, -3);
   const dir = path.join(site, "static/back-catalogue", slug, "videos");
   const { data } = matter(await readFile(path.join(content, name), "utf8"));
-  const ids = [...(data.setlist ?? []), ...(data.extras ?? [])].map((s) => s.video).filter(Boolean);
-  for (const id of new Set(ids)) {
+  // mqdefault is 320x180, true 16:9 with no letterbox bars; oardefault is the
+  // upright 9:16 frame YouTube makes for Shorts, which is what `videos` holds.
+  const thumbs = new Map([
+    ...[...(data.setlist ?? []), ...(data.extras ?? [])].map((s) => [s.video, "mqdefault"]),
+    ...(data.videos ?? []).map((v) => [v.video, "oardefault"]),
+  ]);
+  for (const [id, size] of thumbs) {
+    if (!id) continue;
     const out = path.join(dir, `${id}.jpg`);
     if (await exists(out)) continue;
-    // mqdefault is 320x180, true 16:9 with no letterbox bars.
-    const res = await fetch(`https://i.ytimg.com/vi/${id}/mqdefault.jpg`);
+    const res = await fetch(`https://i.ytimg.com/vi/${id}/${size}.jpg`);
     if (!res.ok) throw new Error(`${slug}: no thumbnail for ${id} (HTTP ${res.status})`);
     await mkdir(dir, { recursive: true });
     await writeFile(out, Buffer.from(await res.arrayBuffer()));
