@@ -64,6 +64,7 @@ wide: true
     </p>
     <p class="follow-row">
       {% if s.instagram %}<a class="btn btn--primary" href="{{ s.instagram }}" rel="external">Follow on Instagram</a>{% else %}<span class="btn btn--ghost is-disabled" aria-disabled="true">Instagram — coming soon</span>{% endif %}
+      {% if s.youtube %}<a class="btn btn--ghost" href="{{ s.youtube }}" rel="external">Watch on YouTube</a>{% endif %}
     </p>
     <p class="contact-line">
       Bookings or hellos? {% include "partials/email-link.njk" %}

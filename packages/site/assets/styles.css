@@ -756,6 +756,9 @@ footer.site {
 }
 
 .follow-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
   margin: 1.3rem 0;
 }
 
