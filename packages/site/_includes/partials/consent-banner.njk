@@ -34,6 +34,9 @@
         var entry = unsavedConsent;
         if (!entry) return;
         var value = consentChoice();
+        // Drop the old cookie first: if this fails and Safari then clears
+        // localStorage, we ask again rather than fall back to an older Accept.
+        document.cookie = CONSENT_KEY + "=; Max-Age=0; Path=/";
         return fetch("/consent?v=" + value, {
           headers: { "x-ukeoono-consent": "1" },
           keepalive: true,
