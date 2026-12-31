@@ -35,7 +35,7 @@
   "devDependencies": {
     "@composurecdk/eslint-plugin": "^0.18.2",
     "@eslint/js": "^10.0.1",
-    "@nx/js": "^24.1.1",
+    "@nx/js": "^24.2.1",
     "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
