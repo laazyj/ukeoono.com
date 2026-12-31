@@ -17,30 +17,6 @@
   },
   "gigs": [
     {
-      "name": "The Beatles Marathon UK",
-      "url": "https://www.beatlesmarathon.com/",
-      "blurb": "A full day of Fab Four hits, played by local bands. We are bringing the ukuleles.",
-      "venue": "Portobello Town Hall",
-      "address": "147 Portobello High St, Edinburgh EH15 1AF",
-      "mapUrl": "https://maps.app.goo.gl/cJTAhUH4ydYxbqaZ7",
-      "date": "2026-11-14",
-      "startTime": "12:00",
-      "endTime": "22:00",
-      "ticketsUrl": "https://www.beatlesmarathon.com/",
-      "ticketsLabel": "Tickets on sale now"
-    },
-    {
-      "name": "The Bowlers Rest Singalong",
-      "url": "https://bowlersrest.com/",
-      "blurb": "The residency rolls on. Same pub, same Wednesday-night racket, a few more bangers in the bag. Bring a voice, bring a ukulele, bring both.",
-      "venue": "Bowlers Rest",
-      "address": "24 Mitchell St, Leith, Edinburgh EH6 7BD",
-      "mapUrl": "https://bowlersrest.com/",
-      "date": "2026-11-25",
-      "startTime": "20:00",
-      "endTime": "23:00"
-    },
-    {
       "name": "The Bowlers Rest Hogmanay Singalong",
       "url": "https://bowlersrest.com/",
       "blurb": "Hogmanay, a day early. Auld Lang Syne, a sackful of bangers and a pub full of voices to sing the year out.",
