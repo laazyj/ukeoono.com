@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
+import { setImmediate as settled } from "node:timers/promises";
 import { URL } from "node:url";
 
 import { JSDOM } from "jsdom";
@@ -12,7 +12,6 @@ const partials = path.join(import.meta.dirname, "..", "_includes", "partials");
 const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(partials));
 env.addFilter("rel", (target) => target);
 const DAY = 24 * 60 * 60 * 1000;
-const settled = () => sleep(5);
 const context = { analytics: { measurementId: "G-TEST" } };
 const html =
   env.render("analytics.njk", context) +
@@ -21,9 +20,9 @@ const html =
 
 /**
  * Load a page with this storage. `online: false` makes /consent unreachable, and
- * `delays` holds back its first responses by that many milliseconds.
+ * `firstResponse` is a promise that holds back the first response.
  */
-async function visit({ cookie, local, online = true, delays = [] } = {}) {
+async function visit({ cookie, local, online = true, firstResponse } = {}) {
   const requests = [];
   const { window } = new JSDOM(html, {
     url: "https://example.com/",
@@ -33,7 +32,7 @@ async function visit({ cookie, local, online = true, delays = [] } = {}) {
       if (local) window.localStorage.setItem(KEY, local);
       window.fetch = async (url, init) => {
         requests.push({ url, headers: { ...init.headers } });
-        await sleep(delays[requests.length - 1] ?? 0);
+        if (requests.length === 1) await firstResponse;
         if (!online) throw new TypeError("Failed to fetch");
         window.document.cookie = `${KEY}=${new URL(url, window.location.href).searchParams.get("v")}`;
       };
@@ -136,11 +135,13 @@ test("changing to reject stops analytics and deletes its cookies", async () => {
 });
 
 test("a slow Accept can't overwrite a later Reject", async () => {
-  const page = await visit({ delays: [60] });
+  const { promise, resolve: respond } = Promise.withResolvers();
+  const page = await visit({ firstResponse: promise });
   await page.click("[data-consent=accept]");
   await page.click("[data-consent-reopen]");
   await page.click("[data-consent=reject]");
-  await sleep(120);
+  respond();
+  await settled();
   assert.deepEqual(page.state(), { banner: false, cookie: `${KEY}=denied`, local: null });
   assert.equal(page.requests.length, 2);
 });
