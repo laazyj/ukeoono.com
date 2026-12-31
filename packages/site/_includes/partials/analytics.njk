@@ -10,17 +10,35 @@
     wait_for_update: 500,
   });
   // The visitor's choice lives in a cookie set by /consent (viewer-request-function.ts).
-  // localStorage only holds one that hasn't reached the cookie yet, so it's newer
-  // and wins.
   var CONSENT_KEY = "ukeoono-consent-v1";
+  var CONSENT_MAX_AGE_MS = 15552000 * 1000; // The cookie's Max-Age.
   function consentCookie() {
     var m = document.cookie.match("(?:^|; )" + CONSENT_KEY + "=(granted|denied)(?:;|$)");
     return m && m[1];
   }
-  function unsavedConsent() {
-    try { return localStorage.getItem(CONSENT_KEY); } catch (e) { return null; }
+  // A choice that hasn't reached the cookie yet, as "<value>:<time chosen>", kept
+  // in localStorage between pages. It's newer than the cookie, so it wins.
+  var unsavedConsent = null;
+  function setUnsavedConsent(entry) {
+    unsavedConsent = entry;
+    try {
+      if (entry) localStorage.setItem(CONSENT_KEY, entry);
+      else localStorage.removeItem(CONSENT_KEY);
+    } catch (e) {}
   }
-  if ((unsavedConsent() || consentCookie()) === "granted") {
+  (function () {
+    var entry = null;
+    try { entry = localStorage.getItem(CONSENT_KEY); } catch (e) {}
+    // Choices from before the cookie existed have no time: count them from now.
+    var m = /^(granted|denied)(?::(\d+))?$/.exec(entry || "");
+    var chosenAt = m && Number(m[2] || Date.now());
+    var valid = m && Date.now() - chosenAt <= CONSENT_MAX_AGE_MS;
+    setUnsavedConsent(valid ? m[1] + ":" + chosenAt : null);
+  })();
+  function consentChoice() {
+    return unsavedConsent ? unsavedConsent.split(":")[0] : consentCookie();
+  }
+  if (consentChoice() === "granted") {
     gtag("consent", "update", { analytics_storage: "granted" });
   }
   gtag("js", new Date());

@@ -19,25 +19,32 @@
   </div>
 </aside>
 <script>
-  // Uses gtag and the consent readers from analytics.njk, which loads first.
+  // Uses gtag and the consent functions from analytics.njk, which loads first.
   (function () {
     var banner = document.getElementById("ukeoono-consent");
     if (!banner) return;
     function show() { banner.hidden = false; }
     function hide() { banner.hidden = true; }
-    // Swap the cookie in for the localStorage copy, which stays (and is retried
-    // on the next page) unless the cookie is seen to hold the same choice.
-    function save(value) {
-      fetch("/consent?v=" + value, {
-        headers: { "x-ukeoono-consent": "1" },
-        keepalive: true,
-      }).then(function () {
-        if (consentCookie() === unsavedConsent()) localStorage.removeItem(CONSENT_KEY);
+    // Move the unsaved choice into the cookie, one request at a time so a slow
+    // Accept can't land after a later Reject on the same page. It stays unsaved, and
+    // is retried on the next page, until the cookie is seen to hold it.
+    var queue = Promise.resolve();
+    function save() {
+      queue = queue.then(function () {
+        var entry = unsavedConsent;
+        if (!entry) return;
+        var value = consentChoice();
+        return fetch("/consent?v=" + value, {
+          headers: { "x-ukeoono-consent": "1" },
+          keepalive: true,
+        }).then(function () {
+          if (consentCookie() === value && unsavedConsent === entry) setUnsavedConsent(null);
+        });
       }).catch(function () {});
     }
     function set(value) {
-      try { localStorage.setItem(CONSENT_KEY, value); } catch (e) {}
-      save(value);
+      setUnsavedConsent(value + ":" + Date.now());
+      save();
       if (value === "granted") {
         gtag("consent", "update", { analytics_storage: "granted" });
       }
@@ -57,9 +64,8 @@
       e.preventDefault();
       show();
     });
-    var unsaved = unsavedConsent();
-    if (unsaved) save(unsaved);
-    else if (!consentCookie()) show();
+    save();
+    if (!consentChoice()) show();
   })();
 </script>
 {% endif %}

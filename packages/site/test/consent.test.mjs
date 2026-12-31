@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { setImmediate as settled } from "node:timers/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import { URL } from "node:url";
 
 import { JSDOM } from "jsdom";
@@ -11,14 +11,19 @@ const KEY = "ukeoono-consent-v1";
 const partials = path.join(import.meta.dirname, "..", "_includes", "partials");
 const env = new nunjucks.Environment(new nunjucks.FileSystemLoader(partials));
 env.addFilter("rel", (target) => target);
+const DAY = 24 * 60 * 60 * 1000;
+const settled = () => sleep(5);
 const context = { analytics: { measurementId: "G-TEST" } };
 const html =
   env.render("analytics.njk", context) +
   env.render("consent-banner.njk", context) +
   "<button data-consent-reopen></button>";
 
-/** Load a page with this storage. `online: false` makes /consent unreachable. */
-async function visit({ cookie, local, online = true } = {}) {
+/**
+ * Load a page with this storage. `online: false` makes /consent unreachable, and
+ * `delays` holds back its first responses by that many milliseconds.
+ */
+async function visit({ cookie, local, online = true, delays = [] } = {}) {
   const requests = [];
   const { window } = new JSDOM(html, {
     url: "https://example.com/",
@@ -28,6 +33,7 @@ async function visit({ cookie, local, online = true } = {}) {
       if (local) window.localStorage.setItem(KEY, local);
       window.fetch = async (url, init) => {
         requests.push({ url, headers: { ...init.headers } });
+        await sleep(delays[requests.length - 1] ?? 0);
         if (!online) throw new TypeError("Failed to fetch");
         window.document.cookie = `${KEY}=${new URL(url, window.location.href).searchParams.get("v")}`;
       };
@@ -91,11 +97,37 @@ for (const [button, value] of [
 test("a choice that can't be saved is kept in localStorage", async () => {
   const page = await visit({ online: false });
   await page.click("[data-consent=accept]");
-  assert.deepEqual(page.state(), { banner: false, cookie: "", local: "granted" });
+  const { local, ...rest } = page.state();
+  assert.deepEqual(rest, { banner: false, cookie: "" });
+  assert.match(local, /^granted:\d+$/);
 });
 
 test("an unsaved refusal beats an older acceptance in the cookie", async () => {
   const page = await visit({ cookie: "granted", local: "denied", online: false });
   assert.equal(page.state().banner, false);
   assert.equal(page.analytics(), false);
+});
+
+test("a slow Accept can't overwrite a later Reject", async () => {
+  const page = await visit({ delays: [60] });
+  await page.click("[data-consent=accept]");
+  await page.click("[data-consent-reopen]");
+  await page.click("[data-consent=reject]");
+  await sleep(120);
+  assert.deepEqual(page.state(), { banner: false, cookie: `${KEY}=denied`, local: null });
+  assert.equal(page.requests.length, 2);
+});
+
+test("an unsaved choice expires after 180 days", async () => {
+  const at = (days) => `granted:${Date.now() - days * DAY}`;
+  assert.equal((await visit({ local: at(179), online: false })).state().banner, false);
+  const expired = await visit({ local: at(181), online: false });
+  assert.deepEqual(expired.state(), { banner: true, cookie: "", local: null });
+  assert.equal(expired.analytics(), false);
+});
+
+test("an unrecognised stored value is dropped, and the banner asks", async () => {
+  const page = await visit({ local: "maybe" });
+  assert.deepEqual(page.state(), { banner: true, cookie: "", local: null });
+  assert.equal(page.requests.length, 0);
 });
