@@ -23,6 +23,10 @@ The PBH's Free Fringe name and logo are the property of their respective owners
 and are used here to reference the band's 2026 Fringe appearance; no ownership
 is claimed over them.
 
+The Beatles Marathon UK and My Name'5 Doddie Foundation names and logos are the
+property of their respective owners and are used here to reference the band's
+appearance at the 2026 Marathon; no ownership is claimed over them.
+
 The Anton and Archivo web fonts in `packages/site/assets/fonts/` are third-party
 typefaces under the SIL Open Font License 1.1 (see
 [`OFL.txt`](packages/site/assets/fonts/OFL.txt)), not covered by this notice or

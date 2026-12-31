@@ -24,10 +24,12 @@ for (const name of await readdir(content)) {
   const dir = path.join(site, "static/back-catalogue", slug, "videos");
   const { data } = matter(await readFile(path.join(content, name), "utf8"));
   // mqdefault is 320x180, true 16:9 with no letterbox bars; oardefault is the
-  // upright 9:16 frame YouTube makes for Shorts, which is what `videos` holds.
+  // upright 9:16 frame YouTube makes for Shorts, which is what `videos` holds
+  // unless marked `landscape`. Those show larger, so they take sddefault (640x480);
+  // the page's 16:9 crop hides its letterbox bars.
   const thumbs = new Map([
     ...[...(data.setlist ?? []), ...(data.extras ?? [])].map((s) => [s.video, "mqdefault"]),
-    ...(data.videos ?? []).map((v) => [v.video, "oardefault"]),
+    ...(data.videos ?? []).map((v) => [v.video, v.landscape ? "sddefault" : "oardefault"]),
   ]);
   for (const [id, size] of thumbs) {
     if (!id) continue;

@@ -74,6 +74,12 @@ Shorts). A song without a `video` ID gets a type-only poster saying "Video up"
 and the `videosDue` date. Once its Short is public, add the ID and fetch the
 thumbnail as above.
 
+`beatles-marathon-2026.md` uses `layouts/photo-story.njk`: one tall photo beside
+a ticket per `act` of its `videos`, then the `cause` the gig was for. `videosDue`
+works as above; mark a video `landscape` if it's an ordinary one rather than
+a Short. Its photo is in colour on purpose, and its `cover` is a separate wide
+crop, because the photo is too tall for the ticket.
+
 ## Caching
 
 Browsers are told how long to keep each file by a CloudFront Function
