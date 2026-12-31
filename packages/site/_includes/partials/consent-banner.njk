@@ -65,8 +65,13 @@
       e.preventDefault();
       show();
     });
-    save();
-    if (!consentChoice()) show();
+    function sync() {
+      save();
+      banner.hidden = !!consentChoice();
+    }
+    sync();
+    // As in analytics.njk, whose listener runs first and rereads the choice.
+    window.addEventListener("pageshow", function (e) { if (e.persisted) sync(); });
   })();
 </script>
 {% endif %}

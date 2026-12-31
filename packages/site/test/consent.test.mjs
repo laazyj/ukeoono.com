@@ -58,6 +58,8 @@ async function visit({ cookie, local, online = true, delays = [] } = {}) {
       !window["ga-disable-G-TEST"],
     tags: () => document.querySelectorAll("script[src]").length,
     setCookie: (cookie) => (document.cookie = cookie),
+    goBackTo: () =>
+      window.dispatchEvent(new window.PageTransitionEvent("pageshow", { persisted: true })),
   };
 }
 
@@ -155,4 +157,20 @@ test("an unrecognised stored value is dropped, and the banner asks", async () =>
   const page = await visit({ local: "maybe" });
   assert.deepEqual(page.state(), { banner: true, cookie: "", local: null });
   assert.equal(page.requests.length, 0);
+});
+
+test("going back to a page from before a Reject stops its analytics", async () => {
+  const page = await visit({ cookie: "granted" });
+  assert.equal(page.analytics(), true);
+  page.setCookie(`${KEY}=denied`); // Rejected on the page after this one.
+  page.goBackTo();
+  assert.equal(page.analytics(), false);
+});
+
+test("going back to a page from before an Accept hides its banner", async () => {
+  const page = await visit();
+  page.setCookie(`${KEY}=granted`); // Accepted on the page after this one.
+  page.goBackTo();
+  assert.equal(page.state().banner, false);
+  assert.equal(page.analytics(), true);
 });
