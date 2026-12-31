@@ -58,9 +58,6 @@ added automatically; see `fringe-2026.md` for the full shape:
   `npm run thumbs -w @uke-o-ono/site` and commit the fetched image; the site
   serves thumbnails itself, so visitors never load anything from YouTube.
 - `playlist`: the entry's YouTube playlist ID, linked under the set list
-- `videos`: YouTube Shorts that aren't on a set list, each
-  `{ song, artist, video }`, shown as a film strip of upright thumbnails.
-  Fetch those the same way; the video has to be public by then
 - `photos`: each `{ n, where, alt }`, in gallery order, shown as a film strip
   with a lightbox. `n` names `static/back-catalogue/<slug>/photos/<n>.jpg`
   (at most 1600px and 300KB) and `<n>-thumb.jpg` (a 400px square crop);
@@ -70,6 +67,12 @@ added automatically; see `fringe-2026.md` for the full shape:
 - the body: the intro paragraph under the title
 
 Each section only renders when the entry has content for it.
+
+`night-afore-2026.md` has a layout of its own, `layouts/fly-posted.njk`: a wall
+of posters placed and sized by hand for its title and five `videos` (YouTube
+Shorts). A song without a `video` ID gets a type-only poster saying "Video up"
+and the `videosDue` date. Once its Short is public, add the ID and fetch the
+thumbnail as above.
 
 ## Caching
 
