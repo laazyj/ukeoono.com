@@ -750,6 +750,362 @@ footer.site {
   margin-left: auto;
 }
 
+/* ------------------------------ Fly-posted wall -------------------- */
+
+/* An entry pasted up as overlapping gig posters (layouts/fly-posted.njk).
+   Each poster is a size container, so its type scales with its sheet. The
+   slots and type sizes are set by hand to fit the words on them. */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  grid-auto-rows: min(4.1rem, 5.45vw);
+  padding: 1rem 0;
+}
+
+.wall__songs {
+  display: contents;
+  list-style: none;
+}
+
+.bill {
+  position: relative;
+  container-type: size;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--print);
+  box-shadow: 0.3rem 0.4rem 0 rgb(22 17 13 / 40%);
+  rotate: var(--tilt);
+}
+
+.bill__type {
+  margin: 0;
+  padding: 0.12em 0.2em;
+  font-family: Anton, sans-serif;
+  font-size: var(--size);
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.bill__big {
+  display: block;
+}
+
+.bill__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Coarse print dots over the pictures. */
+.bill--photo::after,
+.bill--video::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(circle, rgb(22 17 13 / 55%) 28%, transparent 32%) 0 0 / 5px 5px;
+}
+
+.bill--title {
+  --paper: var(--cream);
+  --print: var(--red);
+  --tilt: -1.2deg;
+  --size: 19.6cqw;
+
+  grid-area: 1 / 1 / 10 / 8;
+  z-index: 2;
+}
+
+.bill--title .bill__type {
+  white-space: nowrap;
+}
+
+.bill--title .bill__big {
+  color: var(--ink);
+  font-size: 2.22em;
+  line-height: 0.98;
+}
+
+.bill__when {
+  position: absolute;
+  left: 4cqw;
+  bottom: 4.4cqw;
+  margin: 0;
+  font-family: Anton, sans-serif;
+  font-size: 5.2cqw;
+  line-height: 1.15;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.bill--photo {
+  --tilt: 1.4deg;
+
+  grid-area: 1 / 8 / 11 / 13;
+  z-index: 1;
+  margin-left: -1.5rem;
+}
+
+.bill--song:nth-child(1) {
+  --paper: var(--red);
+  --print: var(--cream);
+  --tilt: 1deg;
+  --size: 14.5cqw;
+
+  grid-area: 10 / 1 / 19 / 5;
+  z-index: 3;
+  margin-top: -0.6rem;
+}
+
+.bill--song:nth-child(2) {
+  --paper: var(--film-edge);
+  --print: var(--ink);
+  --tilt: -1.8deg;
+  --size: 21cqw;
+
+  grid-area: 10 / 5 / 15 / 9;
+  z-index: 4;
+  margin-top: -0.6rem;
+}
+
+.bill--song:nth-child(3) {
+  --paper: var(--ink);
+  --print: var(--cream);
+  --tilt: -1deg;
+  --size: 25cqw;
+
+  grid-area: 11 / 9 / 19 / 13;
+  z-index: 3;
+  margin-left: -0.3rem;
+}
+
+.bill--song:nth-child(4) {
+  --paper: var(--red-deep);
+  --print: var(--cream);
+  --tilt: 1.6deg;
+  --size: 27cqw;
+
+  grid-area: 15 / 5 / 19 / 9;
+  z-index: 2;
+  margin: -0.4rem 0 0 -0.5rem;
+}
+
+.bill--song:nth-child(5) {
+  --paper: var(--cream);
+  --print: var(--red-deep);
+  --tilt: -0.6deg;
+  --size: 12.2cqw;
+
+  grid-area: 19 / 1 / 23 / 13;
+  z-index: 4;
+  margin-top: -0.2rem;
+}
+
+.bill--song .bill__big {
+  font-size: 3.1em;
+  line-height: 0.88;
+}
+
+.bill__artist {
+  position: absolute;
+  left: 1rem;
+  bottom: 0.7rem;
+  margin: 0;
+  font-size: min(1rem, 6cqw);
+  font-weight: 800;
+}
+
+/* Big last words reach the foot of the poster, so the artist goes up top. */
+.bill__text:has(.bill__big) .bill__artist {
+  inset: 1rem 1rem auto auto;
+}
+
+/* The strip pasted across a poster whose video isn't up yet. Once they all
+   are, this and the .bill__big rules for songs can go. */
+.bill__strip {
+  position: absolute;
+  right: -0.6rem;
+  bottom: 1.2rem;
+  margin: 0;
+  padding: 0.55rem 1.4rem 0.55rem 0.9rem;
+  background: var(--cream);
+  color: var(--red-deep);
+  box-shadow: 0 3px 0 rgb(22 17 13 / 45%);
+  font-family: Anton, sans-serif;
+  font-size: min(1.25rem, 6.4cqw);
+  line-height: 1;
+  text-transform: uppercase;
+  rotate: -4deg;
+}
+
+/* On the cream poster the strip needs to be dark. */
+.bill--song:nth-child(5) .bill__strip {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+/* A poster with its video: the still fills it, over a caption in the
+   poster's own colours. The song's link covers the whole poster. */
+.bill--video {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.bill--video .bill__image {
+  object-position: 50% 80%;
+  filter: grayscale(1) brightness(1.4);
+}
+
+.bill--video .bill__text {
+  position: relative;
+  z-index: 2;
+  padding: 0.6rem 1rem 0.8rem;
+  background: var(--paper);
+}
+
+.bill--video .bill__type {
+  padding: 0;
+  font-size: 14.5cqw;
+}
+
+.bill--video .bill__artist {
+  position: static;
+}
+
+.bill__link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.bill__link::after {
+  content: "";
+  position: absolute;
+  inset: -100cqh 0 0;
+}
+
+.bill--video:hover .bill__link {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+}
+
+.bill--video:focus-within {
+  outline: 4px solid var(--film-edge);
+  outline-offset: 3px;
+}
+
+/* Play button, centred on the picture above the caption. */
+.bill--video .bill__text::before,
+.bill--video .bill__text::after {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 12cqh);
+  left: 50%;
+  width: min(4.6rem, 20cqw);
+  aspect-ratio: 1;
+  background: var(--cream);
+  border-radius: 50%;
+  translate: -50% 0;
+}
+
+.bill--video .bill__text::after {
+  background: var(--red);
+  border-radius: 0;
+  clip-path: polygon(37% 29%, 37% 71%, 72% 50%);
+}
+
+/* The wide poster has no room above its caption, so its still sits beside it. */
+@media (width > 760px) {
+  .bill--video:nth-child(5) .bill__image {
+    left: auto;
+    width: 34%;
+  }
+
+  .bill--video:nth-child(5) .bill__text {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 66%;
+    height: 100%;
+  }
+
+  .bill--video:nth-child(5) .bill__type {
+    font-size: 7.7cqw;
+  }
+
+  .bill--video:nth-child(5) .bill__text::before,
+  .bill--video:nth-child(5) .bill__text::after {
+    bottom: 50%;
+    left: 125%;
+    translate: -50% 50%;
+  }
+
+  .bill--video:nth-child(5) .bill__link::after {
+    right: -52%;
+  }
+}
+
+.wall-blurb {
+  max-width: 48rem;
+  margin: 3rem 0 0;
+  font-family: Anton, sans-serif;
+  font-size: clamp(1.5rem, 3.1vw, 2.35rem);
+  line-height: 1.22;
+  text-wrap: balance;
+}
+
+.wall-blurb p {
+  margin: 0;
+}
+
+@media (width <= 760px) {
+  .wall {
+    grid-template-columns: repeat(6, 1fr);
+    grid-auto-rows: 13.9vw;
+  }
+
+  .bill--title {
+    grid-area: 1 / 1 / 6 / 7;
+    margin: 0 -0.5rem;
+  }
+
+  .bill--photo {
+    grid-area: 6 / 1 / 15 / 7;
+    margin: -0.3rem -0.6rem 0 0.8rem;
+  }
+
+  .bill--song:nth-child(1) {
+    grid-area: 15 / 1 / 24 / 6;
+    margin: -1.2rem 0 0 -0.6rem;
+  }
+
+  .bill--song:nth-child(2) {
+    grid-area: 24 / 2 / 29 / 7;
+    margin-right: -0.6rem;
+  }
+
+  .bill--song:nth-child(3) {
+    grid-area: 29 / 1 / 35 / 6;
+    margin: -0.8rem 0 0 -0.6rem;
+  }
+
+  .bill--song:nth-child(4) {
+    grid-area: 35 / 2 / 40 / 7;
+    margin: -0.4rem -0.6rem 0 0;
+  }
+
+  .bill--song:nth-child(5) {
+    --size: 18.6cqw;
+
+    grid-area: 40 / 1 / 45 / 7;
+    margin: -0.6rem -0.4rem 0;
+  }
+}
+
 /* ------------------------------ Follow ------------------------------- */
 .follow p {
   max-width: 36rem;

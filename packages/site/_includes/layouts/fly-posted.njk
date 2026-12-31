@@ -1,0 +1,39 @@
+---
+layout: layouts/base.njk
+---
+{#- A back-catalogue entry as a wall of overlapping gig posters, for a night
+    with a handful of videos and little else: the title, one photo, then a
+    poster per song in `videos`. The five slots are placed and sized in
+    styles.css. A song without a `video` yet is a type-only poster, with
+    `videosDue` pasted across it. -#}
+{#- The last word on its own line, blown up: "Night Afore / 2026". -#}
+{% macro lastWordBig(text) %}{% set words = text.split(" ") %}{% set last = words.pop() %}{{ words | join(" ") }} <span class="bill__big">{{ last }}</span>{% endmacro %}
+<main>
+  <div class="wall">
+    <div class="bill bill--title">
+      <h1 class="bill__type">{{ lastWordBig(title) }}</h1>
+      <p class="bill__when">{{ dates }}, {{ venues }}</p>
+    </div>
+    {% set photo = photos[0] %}
+    <div class="bill bill--photo">
+      <img class="bill__image" src="{{ (photoBase + photo.n + '.jpg') | rel }}" alt="{{ photo.alt }}" />
+    </div>
+    <ul class="wall__songs">
+      {% for v in videos %}
+      <li class="bill bill--song{% if v.video %} bill--video{% endif %}">
+        {% if v.video %}<img class="bill__image" src="{{ (videoBase + v.video + '.jpg') | rel }}" alt="" loading="lazy" />{% endif %}
+        <div class="bill__text">
+          <h2 class="bill__type">
+            {%- if v.video -%}
+            <a class="bill__link" href="https://www.youtube.com/shorts/{{ v.video }}" rel="external">{{ v.song }}<span class="visually-hidden"> (watch on YouTube)</span></a>
+            {%- elif v.lastWordBig %}{{ lastWordBig(v.song) }}{% else %}{{ v.song }}{% endif -%}
+          </h2>
+          <p class="bill__artist">{{ v.artist }}</p>
+        </div>
+        {% if not v.video %}<p class="bill__strip">Video up {{ videosDue }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="wall-blurb">{{ content | safe }}</div>
+</main>

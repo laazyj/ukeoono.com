@@ -8,6 +8,8 @@ export default {
     // Where its YouTube thumbnails live: <video id>.jpg (scripts/fetch-video-thumbs.mjs).
     videoBase: (data) => `/back-catalogue/${data.page.fileSlug}/videos/`,
     videoCount: (data) =>
-      [...(data.setlist ?? []), ...(data.extras ?? [])].filter((s) => s.video).length,
+      [...(data.setlist ?? []), ...(data.extras ?? []), ...(data.videos ?? [])].filter(
+        (s) => s.video,
+      ).length,
   },
 };

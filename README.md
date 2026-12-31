@@ -68,6 +68,12 @@ added automatically; see `fringe-2026.md` for the full shape:
 
 Each section only renders when the entry has content for it.
 
+`night-afore-2026.md` has a layout of its own, `layouts/fly-posted.njk`: a wall
+of posters placed and sized by hand for its title and five `videos` (YouTube
+Shorts). A song without a `video` ID gets a type-only poster saying "Video up"
+and the `videosDue` date. Once its Short is public, add the ID and fetch the
+thumbnail as above.
+
 ## Caching
 
 Browsers are told how long to keep each file by a CloudFront Function
